@@ -31,7 +31,10 @@ const PUZZLES_KEY = 'fka:puzzles';
 
 const PLAYER_LABEL = { red: 'Red', blue: 'Blue', yellow: 'Yellow', green: 'Green' };
 const PLAYER_CROWN = { red: '♚', blue: '♚', yellow: '♚', green: '♚' };
-const PIECE_VALUE = { P: 1, N: 3, B: 3, R: 5, Q: 9, K: 0 };
+// NOTE: deliberately NOT named PIECE_VALUE — chess-engine.js declares that at
+// top level, and a duplicate top-level const across <script> tags is a
+// SyntaxError that kills this whole file in the browser.
+const MATERIAL_VALUE = { P: 1, N: 3, B: 3, R: 5, Q: 9, K: 0 };
 
 const PRESETS = {
   '1v3':     { red: 'human', blue: 'ai', yellow: 'ai', green: 'ai', summary: '1 human seat, 3 computer seats.' },
@@ -649,7 +652,7 @@ function materialScore(color) {
   let s = 0;
   for (let r = 0; r < 14; r++) for (let c = 0; c < 14; c++) {
     const p = G.engine.grid[r][c];
-    if (p && p.player === color && !p.inert) s += PIECE_VALUE[p.type] || 0;
+    if (p && p.player === color && !p.inert) s += MATERIAL_VALUE[p.type] || 0;
   }
   return s;
 }
