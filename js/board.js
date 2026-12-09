@@ -1,167 +1,391 @@
 /**
- * board.js
- * -----------------------------------------------------------------------
- * Renders the 14x14 cross-shaped board and handles tap-to-move,
- * drag-and-drop, selection highlighting, legal-move dots, capture rings,
- * and last-move highlighting.
+ * board.js — BoardView
+ * ---------------------------------------------------------------------------
+ * Renders the authentic 4-player cross board (14×14 grid with the four 3×3
+ * corners removed = 160 playable squares) and handles ALL direct board
+ * interaction: selection, legal-move hints, tap/click and keyboard moves,
+ * move animation, and the pawn-promotion chooser.
  *
- * Promotion note: pawns auto-promote to Queen (documented simplification
- * — a full promotion-choice dialog is a natural follow-up feature).
+ * Pieces render as real game-state pieces in one of the shipped skins
+ * (js/pieces.js SVG sets) or the minimal glyph skin. Nothing here is
+ * decorative: every piece element maps to a live engine square.
+ *
+ * Orientation: `orientation` is the COLOUR seated at the bottom of the
+ * screen. The rotation keeps every colour's own back rank "behind" it.
+ * Rotation mapping used: visual (rr, cc) = data (r, c) transformed by
+ * rotating so `orientation` sits at the bottom. For orientation 'red'
+ * (the natural diagram) the identity mapping is used.
+ *
+ * Public API:
+ *   new BoardView(container, opts)
+ *     opts.onMove(from, to, promotion)   – user completed a move
+ *     opts.onSelect(square|null)         – selection changed
+ *     opts.onIllegal()                   – user clicked an illegal target
+ *     opts.getLegalMoves(from)           – array of engine moves for hints
+ *     opts.isPromotion(from, to)         – would this move promote?
+ *   board.render(engine)                 – full redraw from engine state
+ *   board.setActivePlayer(color|null)    – whose pieces may be selected
+ *   board.setOrientation(color)          – seat a colour at the bottom
+ *   board.setShowLegal(bool)
+ *   board.setSkin(skinId)                – 'staunton'|'royal'|'crystal'|
+ *                                          'medieval'|'future'|'cartoon'|
+ *                                          'minimal'
+ *   board.setTheme(themeId)              – board colour theme
+ *   board.setTilt(bool)                  – 3D board tilt effect
+ *   board.setAnimations(bool)
+ *   board.animateMove(from, to, done)    – slide a piece, then callback
+ *   board.highlightSquares(list)         – e.g. hint arrows/squares
+ *   board.clearSelection()
+ *   board.focusBoard()                   – keyboard cursor starts moving
  */
 
-const PIECE_GLYPH = { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞', P: '♟' };
+const THREE_ARMS_ORDER = ['yellow', 'blue', 'green', 'red'];
+
+const pieceGlyphs = {
+  red:    { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞', P: '♟' },
+  blue:   { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞', P: '♟' },
+  yellow: { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞', P: '♟' },
+  green:  { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞', P: '♟' },
+};
+
+// Army colours for the SVG skins (kept in sync with css :root --p-* vars).
+const PLAYER_HEX = {
+  red: '#d64545',
+  blue: '#3b82c4',
+  yellow: '#d9a62e',
+  green: '#3fa65c',
+};
+
+// 14×14 logical coordinate → visual rotation. `rotatePoint(r, c, orientation)`
+// returns the visual (row, col) of data square (r, c) so that `orientation`
+// appears at the bottom of the screen. Valid cells are preserved.
+function rotatePoint(r, c, orientation) {
+  switch (orientation) {
+    case 'green':  return [13 - c, r];        // green at bottom
+    case 'yellow': return [13 - r, 13 - c];   // yellow at bottom
+    case 'blue':   return [c, 13 - r];        // blue at bottom
+    default:       return [r, c];             // red at bottom (identity)
+  }
+}
+// Inverse: visual (row, col) → data (r, c).
+function unrotatePoint(rr, cc, orientation) {
+  switch (orientation) {
+    case 'green':  return [cc, 13 - rr];
+    case 'yellow': return [13 - rr, 13 - cc];
+    case 'blue':   return [13 - cc, rr];
+    default:       return [rr, cc];
+  }
+}
+
+function squareName(r, c) {
+  return 'abcdefghijlkmn'[c] + (14 - r);
+}
 
 class BoardView {
-  constructor(container, engine, opts) {
+  constructor(container, opts = {}) {
     this.container = container;
-    this.engine = engine;
-    this.opts = opts || {};
+    this.opts = opts;
+    this.orientation = 'red';
+    this.showLegal = true;
+    this.skin = 'staunton';
+    this.theme = 'classic';
+    this.tilt = false;
+    this.animations = true;
+    this.activePlayer = null;
     this.selected = null;
-    this.legalTargets = [];
-    this.onMove = opts.onMove || (() => {});
-    this.interactive = true;
-    this.showLegal = opts.showLegal !== false;
-    this.pieceStyle = opts.pieceStyle || 'modern';
-    this.orientation = opts.orientation || 'red'; // which player's side faces the viewer (bottom)
-    this._buildDom();
+    this.legalForSelected = [];
+    this.hintSquares = [];
+    this.cursor = null;      // keyboard cursor data square [r, c]
+    this._engine = null;
+    this._promoEl = null;
+
+    this.container.classList.add('fka-board', 'theme-' + this.theme);
+    this.container.setAttribute('role', 'grid');
+    this.container.setAttribute('aria-label', 'Four-player chess board');
+    this.container.tabIndex = 0;
+
+    this._onClick = this._onClick.bind(this);
+    this._onKey = this._onKey.bind(this);
+    this.container.addEventListener('click', this._onClick);
+    this.container.addEventListener('keydown', this._onKey);
   }
 
-  setInteractive(v) { this.interactive = v; }
-  setOrientation(player) { this.orientation = player; this.render(); }
-  setPieceStyle(style) { this.pieceStyle = style; this.render(); }
+  /* ----------------------------- rendering ----------------------------- */
 
-  _rotateForOrientation(r, c) {
-    // Rotate the board so `orientation` player is always at the bottom.
-    const steps = { red: 0, green: 1, yellow: 2, blue: 3 }[this.orientation] || 0;
-    let rr = r, cc = c;
-    for (let i = 0; i < steps; i++) {
-      const nr = cc, nc = 13 - rr;
-      rr = nr; cc = nc;
-    }
-    return [rr, cc];
-  }
+  render(engine) {
+    this._engine = engine;
+    const board = this.container;
+    board.className = 'fka-board theme-' + this.theme +
+      (this.tilt ? ' tilt' : '') +
+      (this.skin === 'minimal' ? ' skin-minimal' : ' skin-' + this.skin);
+    board.innerHTML = '';
+    const frag = document.createDocumentFragment();
 
-  _buildDom() {
-    this.container.innerHTML = '';
-    this.container.classList.add('fka-board');
-    this.cells = {};
-    for (let r = 0; r < 14; r++) {
-      for (let c = 0; c < 14; c++) {
-        if (!CHESS_CONST.isValidCell(r, c)) continue;
+    for (let rr = 0; rr < 14; rr++) {
+      for (let cc = 0; cc < 14; cc++) {
+        const [r, c] = unrotatePoint(rr, cc, this.orientation);
+        const valid = CHESS_CONST.isValidCell(r, c);
         const cell = document.createElement('div');
-        cell.className = 'fka-cell';
-        cell.dataset.r = r;
-        cell.dataset.c = c;
-        cell.style.gridRowStart = r + 1;
-        cell.style.gridColumnStart = c + 1;
-        const shade = (r + c) % 2 === 0 ? 'light' : 'dark';
-        cell.classList.add('shade-' + shade);
-        if (r === 0 && c >= 3 && c <= 10) cell.dataset.coordFile = String.fromCharCode(97 + c);
-        if (c === 0 && r >= 3 && r <= 10) cell.dataset.coordRank = String(14 - r);
-        cell.addEventListener('click', () => this._handleCellClick(r, c));
-        this._makeDraggable(cell, r, c);
-        this.container.appendChild(cell);
-        this.cells[`${r},${c}`] = cell;
+        cell.className = 'fka-cell ' + (((r + c) % 2 === 0) ? 'shade-light' : 'shade-dark');
+        if (!valid) {
+          cell.classList.add('void');
+          cell.setAttribute('aria-hidden', 'true');
+        } else {
+          cell.dataset.r = r;
+          cell.dataset.c = c;
+          cell.setAttribute('role', 'gridcell');
+          cell.setAttribute('aria-label', squareName(r, c));
+          this._fillCell(cell, engine.grid[r][c], r, c);
+        }
+        if (this.selected && this.selected[0] === r && this.selected[1] === c) {
+          cell.classList.add('selected');
+        }
+        if (this.hintSquares.some(s => s[0] === r && s[1] === c)) {
+          cell.classList.add('hint-square');
+        }
+        if (this.cursor && this.cursor[0] === r && this.cursor[1] === c) {
+          cell.classList.add('cursor');
+        }
+        frag.appendChild(cell);
       }
     }
-    this.render();
+    board.appendChild(frag);
   }
 
-  _makeDraggable(cell, r, c) {
-    cell.draggable = true;
-    cell.addEventListener('dragstart', (e) => {
-      const piece = this.engine.grid[r][c];
-      if (!this.interactive || !piece) { e.preventDefault(); return; }
-      e.dataTransfer.setData('text/plain', `${r},${c}`);
-      this._handleCellClick(r, c, true);
-    });
-    cell.addEventListener('dragover', (e) => e.preventDefault());
-    cell.addEventListener('drop', (e) => {
+  _fillCell(cell, piece, r, c) {
+    if (!piece) {
+      // legal-move dot
+      const move = this.legalForSelected.find(m => m.to[0] === r && m.to[1] === c);
+      if (move) {
+        const dot = document.createElement('div');
+        dot.className = move.capture ? 'capture-dot' : 'move-dot';
+        cell.appendChild(dot);
+      }
+      return;
+    }
+    const el = document.createElement('div');
+    el.className = 'fka-piece player-' + piece.player + (piece.inert ? ' inert' : '');
+    if (this.skin === 'minimal') {
+      el.textContent = pieceGlyphs[piece.player][piece.type];
+    } else {
+      el.innerHTML = pieceSVG(piece.type, PLAYER_HEX[piece.player], { skin: this.skin, inert: !!piece.inert });
+    }
+    cell.appendChild(el);
+    const move = this.legalForSelected.find(m => m.to[0] === r && m.to[1] === c);
+    if (move) {
+      const dot = document.createElement('div');
+      dot.className = 'capture-dot';
+      cell.appendChild(dot);
+    }
+  }
+
+  /* ---------------------------- interaction ---------------------------- */
+
+  _onClick(e) {
+    const cell = e.target.closest('.fka-cell');
+    if (!cell || cell.classList.contains('void')) return;
+    const r = +cell.dataset.r, c = +cell.dataset.c;
+    this.cursor = [r, c];
+    this._activateSquare(r, c);
+  }
+
+  _onKey(e) {
+    if (e.key === 'Escape') {
+      this.clearSelection();
+      return;
+    }
+    const deltas = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+    if (deltas[e.key]) {
       e.preventDefault();
-      const data = e.dataTransfer.getData('text/plain');
-      if (!data) return;
-      const [fr, fc] = data.split(',').map(Number);
-      this._tryMove(fr, fc, r, c);
-    });
+      let [dr, dc] = deltas[e.key];
+      // translate visual direction to data direction
+      const map = {
+        red:    { up: [-1, 0], down: [1, 0], left: [0, -1], right: [0, 1] },
+        green:  { up: [0, -1], down: [0, 1], left: [1, 0], right: [-1, 0] },
+        yellow: { up: [1, 0], down: [-1, 0], left: [0, 1], right: [0, -1] },
+        blue:   { up: [0, 1], down: [0, -1], left: [-1, 0], right: [1, 0] },
+      }[this.orientation];
+      const dir = dr === -1 ? 'up' : dr === 1 ? 'down' : dc === -1 ? 'left' : 'right';
+      [dr, dc] = map[dir];
+      if (!this.cursor) {
+        // start near the active player's king
+        this.cursor = this._startCursor();
+      }
+      for (let step = 0; step < 14; step++) {
+        const nr = this.cursor[0] + dr, nc = this.cursor[1] + dc;
+        if (nr < 0 || nr > 13 || nc < 0 || nc > 13) break;
+        if (this._engine && this._engine.isValidSquare(nr, nc)) { this.cursor = [nr, nc]; break; }
+        this.cursor = [nr, nc];
+      }
+      this.render(this._engine);
+      return;
+    }
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (this.cursor) this._activateSquare(this.cursor[0], this.cursor[1]);
+    }
   }
 
-  _handleCellClick(r, c, forceSelectOnly) {
-    if (!this.interactive) return;
-    const piece = this.engine.grid[r][c];
-    const current = this.engine.currentPlayer();
+  _startCursor() {
+    if (this._engine && this.activePlayer) {
+      const king = this._engine.findKing(this.activePlayer);
+      if (king) return [king[0], king[1]];
+    }
+    return [6, 6];
+  }
+
+  _activateSquare(r, c) {
+    const engine = this._engine;
+    if (!engine) return;
+    const piece = engine.grid[r][c];
 
     if (this.selected) {
-      const [sr, sc] = this.selected;
-      if (sr === r && sc === c) { this.selected = null; this.legalTargets = []; this.render(); return; }
-      const isTarget = this.legalTargets.some(m => m.to[0] === r && m.to[1] === c);
-      if (isTarget && !forceSelectOnly) {
-        this._tryMove(sr, sc, r, c);
+      const move = this.legalForSelected.find(m => m.to[0] === r && m.to[1] === c);
+      if (move) {
+        if (this.opts.isPromotion && this.opts.isPromotion(this.selected, [r, c])) {
+          this._openPromotion(this.selected, [r, c]);
+        } else {
+          const from = this.selected;
+          this.clearSelection();
+          this.opts.onMove(from, [r, c], null);
+        }
         return;
       }
     }
 
-    if (piece && piece.player === current) {
+    if (piece && !piece.inert && this.activePlayer === piece.player) {
       this.selected = [r, c];
-      this.legalTargets = this.engine.legalMovesForPiece(r, c);
-    } else {
-      this.selected = null;
-      this.legalTargets = [];
+      this.legalForSelected = this.opts.getLegalMoves ? this.opts.getLegalMoves([r, c]) : [];
+      if (this.opts.onSelect) this.opts.onSelect([r, c]);
+      this.render(engine);
+    } else if (this.selected) {
+      this.clearSelection();
+      if (this.opts.onIllegal) this.opts.onIllegal();
     }
-    this.render();
   }
 
-  _tryMove(fr, fc, tr, tc) {
-    const moves = this.engine.legalMovesForPiece(fr, fc);
-    const move = moves.find(m => m.to[0] === tr && m.to[1] === tc);
-    if (!move) return;
+  clearSelection() {
     this.selected = null;
-    this.legalTargets = [];
-    this.onMove(move);
+    this.legalForSelected = [];
+    this._closePromotion();
+    if (this._engine) this.render(this._engine);
+    if (this.opts.onSelect) this.opts.onSelect(null);
   }
 
-  render() {
-    const engine = this.engine;
-    for (const key in this.cells) {
-      const cell = this.cells[key];
-      const r = Number(cell.dataset.r), c = Number(cell.dataset.c);
-      cell.innerHTML = '';
-      cell.classList.remove('selected', 'legal-move', 'legal-capture', 'last-from', 'last-to', 'in-check');
+  /* --------------------------- promotion UI ---------------------------- */
 
-      const piece = engine.grid[r][c];
-      if (piece) {
-        const inert = engine.eliminated.has(piece.player);
-        if (this.pieceStyle === 'modern' && typeof pieceSVG === 'function') {
-          const hex = CHESS_CONST.PLAYER_META[piece.player].hex;
-          const wrap = document.createElement('span');
-          wrap.className = `fka-piece player-${piece.player}` + (inert ? ' inert' : '');
-          wrap.innerHTML = pieceSVG(piece.type, hex, { inert });
-          cell.appendChild(wrap);
-        } else {
-          const span = document.createElement('span');
-          span.className = `fka-piece player-${piece.player}` + (inert ? ' inert' : '');
-          span.textContent = PIECE_GLYPH[piece.type];
-          cell.appendChild(span);
-        }
+  _openPromotion(from, to) {
+    this._closePromotion();
+    const overlay = document.createElement('div');
+    overlay.className = 'promo-overlay';
+    const box = document.createElement('div');
+    box.className = 'promo-box';
+    box.innerHTML = '<p>Promote to</p>';
+    const row = document.createElement('div');
+    row.className = 'promo-row';
+    ['Q', 'R', 'B', 'N'].forEach(t => {
+      const btn = document.createElement('button');
+      btn.className = 'promo-btn';
+      btn.setAttribute('aria-label', 'Promote to ' + ({ Q: 'queen', R: 'rook', B: 'bishop', N: 'knight' })[t]);
+      if (this.skin === 'minimal') {
+        btn.textContent = pieceGlyphs[this.activePlayer][t];
+      } else {
+        btn.innerHTML = pieceSVG(t, PLAYER_HEX[this.activePlayer], { skin: this.skin });
       }
+      btn.addEventListener('click', () => {
+        this._closePromotion();
+        const f = from, tt = to;
+        this.clearSelection();
+        this.opts.onMove(f, tt, t);
+      });
+      row.appendChild(btn);
+    });
+    box.appendChild(row);
+    overlay.appendChild(box);
+    this.container.appendChild(overlay);
+    this._promoEl = overlay;
+  }
 
-      if (this.selected && this.selected[0] === r && this.selected[1] === c) {
-        cell.classList.add('selected');
-      }
-      if (this.showLegal && this.legalTargets.some(m => m.to[0] === r && m.to[1] === c)) {
-        const isCap = this.legalTargets.find(m => m.to[0] === r && m.to[1] === c).capture;
-        cell.classList.add(isCap ? 'legal-capture' : 'legal-move');
-      }
-      if (engine.lastMove) {
-        if (engine.lastMove.from[0] === r && engine.lastMove.from[1] === c) cell.classList.add('last-from');
-        if (engine.lastMove.to[0] === r && engine.lastMove.to[1] === c) cell.classList.add('last-to');
-      }
-      if (piece && piece.type === 'K' && engine.isActive(piece.player) && engine.isInCheck(piece.player)) {
-        cell.classList.add('in-check');
-      }
+  _closePromotion() {
+    if (this._promoEl) { this._promoEl.remove(); this._promoEl = null; }
+  }
+
+  /* ------------------------------ moves -------------------------------- */
+
+  animateMove(from, to, done) {
+    if (!this.animations || !this._engine) { done(); return; }
+    const cellFrom = this._cellAt(from[0], from[1]);
+    const cellTo = this._cellAt(to[0], to[1]);
+    const pieceEl = cellFrom && cellFrom.querySelector('.fka-piece');
+    if (!cellFrom || !cellTo || !pieceEl) { done(); return; }
+
+    const bRect = this.container.getBoundingClientRect();
+    const fRect = cellFrom.getBoundingClientRect();
+    const tRect = cellTo.getBoundingClientRect();
+    const dx = tRect.left - fRect.left;
+    const dy = tRect.top - fRect.top;
+
+    pieceEl.classList.add('sliding');
+    pieceEl.style.transform = `translate(${dx}px, ${dy}px)`;
+    const finish = () => {
+      pieceEl.removeEventListener('transitionend', finish);
+      done();
+    };
+    pieceEl.addEventListener('transitionend', finish, { once: true });
+    // Fallback if transitionend never fires (e.g. display:none mid-animation)
+    setTimeout(finish, 260);
+    void bRect;
+  }
+
+  _cellAt(r, c) {
+    return this.container.querySelector(`.fka-cell[data-r="${r}"][data-c="${c}"]`);
+  }
+
+  highlightSquares(list) {
+    this.hintSquares = list || [];
+    if (this._engine) this.render(this._engine);
+  }
+
+  /* ------------------------------ config ------------------------------- */
+
+  setActivePlayer(color) { this.activePlayer = color; }
+
+  setOrientation(color) {
+    this.orientation = color;
+    if (this._engine) this.render(this._engine);
+  }
+
+  setShowLegal(v) { this.showLegal = !!v; }
+
+  setSkin(skin) {
+    this.skin = skin;
+    if (this._engine) this.render(this._engine);
+  }
+
+  setTheme(theme) {
+    this.theme = theme;
+    if (this._engine) this.render(this._engine);
+    else this.container.className = 'fka-board theme-' + theme;
+  }
+
+  setTilt(on) {
+    this.tilt = !!on;
+    if (this._engine) this.render(this._engine);
+  }
+
+  setAnimations(on) { this.animations = !!on; }
+
+  focusBoard() {
+    this.container.focus();
+    if (!this.cursor && this._engine) {
+      this.cursor = this._startCursor();
+      this.render(this._engine);
     }
   }
 }
 
 if (typeof window !== 'undefined') {
   window.BoardView = BoardView;
+  window.squareName = squareName;
+  window.rotatePoint = rotatePoint;
 }

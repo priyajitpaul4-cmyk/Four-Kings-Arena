@@ -38,13 +38,19 @@ const Storage = {
     return {
       theme: 'dark',
       boardTheme: 'classic',
-      pieceStyle: 'modern',
+      pieceStyle: 'staunton',
       sound: true,
+      music: true,
+      volMaster: 80,
+      volMusic: 55,
+      volSfx: 85,
       animations: true,
+      tilt3d: false,
       showLegalMoves: true,
       showCoordinates: true,
       moveConfirmation: false,
       timerWarningSec: 20,
+      hintsAllowed: true,
     };
   },
 
