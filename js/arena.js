@@ -43,8 +43,13 @@ const ArenaFit = {
       const top = wrapEl.getBoundingClientRect().top;
       const arenaEl = wrapEl.closest('.arena');
       const bottomPanelEl = arenaEl ? arenaEl.querySelector('.panel-bottom') : null;
-      const bottomPanelH = bottomPanelEl ? bottomPanelEl.getBoundingClientRect().height : 0;
-      const rowGap = arenaEl ? (parseFloat(getComputedStyle(arenaEl).rowGap) || 0) : 0;
+      // On the mobile overlay layout (<=767px) the player panels sit ON the
+      // board's void corners instead of reserving grid rows/columns, so only
+      // the chrome OUTSIDE the arena eats into the available height/width.
+      const overlayPanels = typeof window.matchMedia === 'function' &&
+        window.matchMedia('(max-width: 767px)').matches;
+      const bottomPanelH = (bottomPanelEl && !overlayPanels) ? bottomPanelEl.getBoundingClientRect().height : 0;
+      const rowGap = (arenaEl && !overlayPanels) ? (parseFloat(getComputedStyle(arenaEl).rowGap) || 0) : 0;
       const arenaMarginBottom = arenaEl ? parseFloat(getComputedStyle(arenaEl).marginBottom) || 0 : 0;
       const screenEl = document.getElementById('screen-game');
       const screenPaddingBottom = screenEl ? parseFloat(getComputedStyle(screenEl).paddingBottom) || 0 : 0;

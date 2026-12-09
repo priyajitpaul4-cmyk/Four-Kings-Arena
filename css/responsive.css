@@ -27,15 +27,16 @@
   .hero-actions { flex-direction: column; align-items: stretch; }
   .hero-actions .btn { width: 100%; }
 
+  /* game screen uses the overlay-panel layout from game-premium.css */
   .arena {
-    grid-template-columns: 64px minmax(0,1fr) 64px;
-    grid-template-rows: 64px auto 64px;
-    gap: 6px;
+    grid-template-columns: minmax(0,1fr);
+    grid-template-rows: max-content;
+    gap: 0;
   }
   .panel { padding: 6px 8px; max-width: none; gap: 3px; }
-  .panel-name { font-size: 11px; }
-  .panel-clock { font-size: 15px; padding: 2px 0; }
-  .panel-status { font-size: 9px; }
+  .panel-name,   .p-name { font-size: 11px; }
+  .panel-clock,   .p-timer { font-size: 15px; padding: 2px 0; }
+  .panel-status,   .p-meta { font-size: 9px; }
   .fka-board { width: min(94vw, 94vw); border-width: 2px; }
 
   .setup-grid { grid-template-columns: 1fr; }
@@ -56,10 +57,10 @@
   /* Move history collapses into a compact drawer, collapsed by default,
      so the board (the main event) gets the space instead. */
   .history-panel { order: 1; max-height: 42px; overflow: hidden; transition: max-height 0.25s ease; }
-  .history-panel.expanded { max-height: 45vh; }
+  .history-panel.expanded, .history-panel.open { max-height: 45vh; }
   #history-toggle { cursor: pointer; display: flex; align-items: center; justify-content: space-between; user-select: none; }
   .drawer-caret { transition: transform 0.2s ease; }
-  .history-panel.expanded .drawer-caret { transform: rotate(180deg); }
+  .history-panel.expanded .drawer-caret, .history-panel.open .drawer-caret { transform: rotate(180deg); }
   .controls-bar {
     order: 2;
     flex-wrap: nowrap;
@@ -74,8 +75,8 @@
 
 /* Very small phones: shrink panels further, drop status line if tight */
 @media (max-width: 380px) {
-  .arena { grid-template-columns: 52px minmax(0,1fr) 52px; grid-template-rows: 52px auto 52px; }
-  .panel-clock { font-size: 13px; }
+  .arena { grid-template-columns: minmax(0,1fr); grid-template-rows: max-content; }
+  .panel-clock,   .p-timer { font-size: 13px; }
 }
 
 /* ------------------------- Short desktop/laptop viewports (common at
@@ -90,8 +91,8 @@
     margin-bottom: 10px;
   }
   .panel { padding: 6px 8px; gap: 3px; }
-  .panel-clock { font-size: 17px; padding: 2px 0; }
-  .panel-status { font-size: 10px; }
+  .panel-clock,   .p-timer { font-size: 17px; padding: 2px 0; }
+  .panel-status,   .p-meta { font-size: 10px; }
   .history-panel { max-height: 96px; padding: 8px; }
   .controls-bar { padding: 6px; }
 }
@@ -100,8 +101,8 @@
   .screen { padding: 8px 10px; }
   .arena { grid-template-columns: 50px minmax(0,1fr) 50px; grid-template-rows: 44px auto 44px; gap: 6px; margin-bottom: 6px; }
   .panel { padding: 3px 5px; gap: 2px; }
-  .panel-clock { font-size: 13px; padding: 1px 0; }
-  .panel-status { font-size: 8px; }
+  .panel-clock,   .p-timer { font-size: 13px; padding: 1px 0; }
+  .panel-status,   .p-meta { font-size: 8px; }
   .panel-captured { font-size: 10px; }
   .game-side { gap: 6px; }
   .controls-bar {
@@ -125,10 +126,10 @@
   body:has(#screen-game.active) .topnav { display: none; }
   .arena { grid-template-columns: 38px minmax(0,1fr) 38px; grid-template-rows: 30px auto 30px; gap: 4px; margin-bottom: 4px; }
   .panel { padding: 2px 3px; gap: 0; }
-  .panel-name { display: none; }
-  .panel-status { display: none; }
+  .panel-name,   .p-name { display: none; }
+  .panel-status,   .p-meta { display: none; }
   .panel-captured { display: none; }
-  .panel-clock { font-size: 10px; padding: 0; }
+  .panel-clock,   .p-timer { font-size: 10px; padding: 0; }
   .history-panel { max-height: 32px; padding: 4px; }
 }
 
