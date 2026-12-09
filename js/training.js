@@ -22,13 +22,13 @@ const TRAINING = (function () {
   // Shared constants/classes resolve in both browser and Node (tests).
   const CHESS_CONST = (typeof window !== 'undefined' && window.CHESS_CONST)
     ? window.CHESS_CONST
-    : require('./chess-engine.js').CHESS_CONST;
+    : (typeof require !== 'undefined' ? require('./chess-engine.js').CHESS_CONST : null);
   const ChessEngineRef = (typeof window !== 'undefined' && window.ChessEngine)
     ? window.ChessEngine
-    : require('./chess-engine.js').ChessEngine;
+    : (typeof require !== 'undefined' ? require('./chess-engine.js').ChessEngine : null);
   const ChessAIRef = (typeof window !== 'undefined' && window.ChessAI)
     ? window.ChessAI
-    : require('./ai.js').ChessAI;
+    : (typeof require !== 'undefined' ? require('./ai.js').ChessAI : null);
 
   // ----- helpers ----------------------------------------------------
 

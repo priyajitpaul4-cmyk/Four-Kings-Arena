@@ -26,7 +26,10 @@
  * ('Q'|'R'|'B'|'N') — pass it through to engine.makeMove.
  */
 
-const PIECE_VALUE = { P: 1, N: 3, B: 3.2, R: 5, Q: 9, K: 1000 };
+// NOTE: deliberately NOT named PIECE_VALUE — chess-engine.js declares that at
+// top level, and a duplicate top-level const across <script> tags is a
+// SyntaxError that kills this whole file in the browser.
+const AI_PIECE_VALUE = { P: 1, N: 3, B: 3.2, R: 5, Q: 9, K: 1000 };
 
 // Resolve the shared constants in both browser (script-tag global) and
 // Node (test) environments.
@@ -66,10 +69,10 @@ class ChessAI {
   _captureValue(engine, move) {
     if (move.enPassant && engine.enPassant) {
       const v = engine.grid[engine.enPassant.pawnAt[0]][engine.enPassant.pawnAt[1]];
-      return v ? (PIECE_VALUE[v.type] || 0) : 0;
+      return v ? (AI_PIECE_VALUE[v.type] || 0) : 0;
     }
     const target = engine.grid[move.to[0]][move.to[1]];
-    return target ? (PIECE_VALUE[target.type] || 0) : 0;
+    return target ? (AI_PIECE_VALUE[target.type] || 0) : 0;
   }
 
   _materialFor(engine, player) {
@@ -78,7 +81,7 @@ class ChessAI {
       for (let c = 0; c < 14; c++) {
         const p = engine.grid[r][c];
         if (!p || !engine.isActive(p.player)) continue;
-        const val = PIECE_VALUE[p.type] || 0;
+        const val = AI_PIECE_VALUE[p.type] || 0;
         if (p.player === player) score += val;
         else score -= val * 0.28; // three enemies that also fight each other
       }
@@ -93,7 +96,7 @@ class ChessAI {
     const piece = engine.grid[tr][tc];
     let penalty = 0;
     if (piece && piece.type !== 'K') {
-      const myValue = PIECE_VALUE[piece.type] || 0;
+      const myValue = AI_PIECE_VALUE[piece.type] || 0;
       let attackedBy = null, defended = false;
       for (const opp of CHESS.PLAYERS) {
         if (opp === player || !engine.isActive(opp)) continue;
@@ -103,7 +106,7 @@ class ChessAI {
           for (let r = 0; r < 14; r++) for (let c = 0; c < 14; c++) {
             const p = engine.grid[r][c];
             if (p && p.player === opp && engine._pieceAttacks(r, c, tr, tc, p)) {
-              cheapest = Math.min(cheapest, PIECE_VALUE[p.type] || 0);
+              cheapest = Math.min(cheapest, AI_PIECE_VALUE[p.type] || 0);
             }
           }
           if (attackedBy === null || cheapest < attackedBy) attackedBy = cheapest;
@@ -169,7 +172,7 @@ class ChessAI {
       const at = engine.grid[move.to[0]][move.to[1]];
       const savedType = at.type;
       at.type = promo;
-      const score = this._materialFor(engine, player) + (PIECE_VALUE[promo] || 0) * 0.15;
+      const score = this._materialFor(engine, player) + (AI_PIECE_VALUE[promo] || 0) * 0.15;
       at.type = savedType;
       engine._undoRaw(undo);
       if (score > bestScore) { bestScore = score; best = promo; }

@@ -62,9 +62,10 @@
  *    "grey" blockers: they can still be captured and obstruct movement,
  *    but they no longer attack, check, or move.
  *
- * 10. RESIGNATION / TIME-OUT / KING CAPTURE — eliminate that player
- *    (their army also becomes inert). Capturing a king is a rare
- *    pseudo-legal safety net that instantly eliminates its owner.
+ * 10. RESIGNATION / TIME-OUT / KING CAPTURE — resigning or timing out
+ *    removes that army from the board entirely. Capturing a king is a
+ *    rare pseudo-legal safety net that instantly eliminates its owner
+ *    (the army then becomes inert, as after checkmate).
  *
  * 11. VICTORY — the last active player wins. If a move leaves zero
  *    active players, the game is a draw.
@@ -224,7 +225,7 @@ class ChessEngine {
   /** Pseudo-legal moves for one piece (geometry only — ignores self-check). */
   pseudoMovesForPiece(r, c) {
     const piece = this.grid[r][c];
-    if (!piece) return [];
+    if (!piece || piece.inert) return [];   // dead-army pieces never move
     const { type, player } = piece;
     const moves = [];
 
@@ -479,6 +480,7 @@ class ChessEngine {
   }
 
   allLegalMoves(player) {
+    if (!this.isActive(player)) return [];   // eliminated armies have no moves
     const moves = [];
     for (let r = 0; r < BOARD_SIZE; r++) {
       for (let c = 0; c < BOARD_SIZE; c++) {
@@ -571,6 +573,7 @@ class ChessEngine {
     this.moveHistory.push(record);
     this.lastMove = { from: [...move.from], to: [...move.to] };
 
+    if (captured && captured.type === 'K') this._eliminate(captured.player, 'king-capture');
     this._postMoveChecks(player);
     if (this.status === 'active') this._advanceTurn();
     if (this.status === 'active') this._countPosition();
@@ -595,7 +598,25 @@ class ChessEngine {
   _eliminate(player, reason) {
     if (!this.isActive(player)) return;
     this.eliminated.add(player);
+    // Rule 9: the army stays on the board as inert blockers — capturable
+    // and obstructing, but they no longer move, attack or give check.
+    for (let r = 0; r < BOARD_SIZE; r++) {
+      for (let c = 0; c < BOARD_SIZE; c++) {
+        const p = this.grid[r][c];
+        if (p && p.player === player) p.inert = true;
+      }
+    }
     this._checkForWinner(reason);
+  }
+
+  /** Resignation / time-out: the whole army leaves the board entirely. */
+  _removeArmy(player) {
+    for (let r = 0; r < BOARD_SIZE; r++) {
+      for (let c = 0; c < BOARD_SIZE; c++) {
+        const p = this.grid[r][c];
+        if (p && p.player === player) this.grid[r][c] = null;
+      }
+    }
   }
 
   /** After a move: detect mate/stalemate of any active army, then winner. */
@@ -714,6 +735,7 @@ class ChessEngine {
   resign(player) {
     if (!this.isActive(player)) return;
     this.resigned.add(player);
+    this._removeArmy(player);
     this._checkForWinner('resignation');
     if (this.status === 'active' && this.currentPlayer() === player) this._advanceTurn();
     if (this.status === 'active') this._countPosition();
@@ -722,6 +744,7 @@ class ChessEngine {
   timeOut(player) {
     if (!this.isActive(player)) return;
     this.timedOut.add(player);
+    this._removeArmy(player);
     this._checkForWinner('timeout');
     if (this.status === 'active' && this.currentPlayer() === player) this._advanceTurn();
     if (this.status === 'active') this._countPosition();

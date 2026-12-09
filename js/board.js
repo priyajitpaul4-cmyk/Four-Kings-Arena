@@ -77,9 +77,9 @@ function unrotatePoint(rr, cc, orientation) {
   }
 }
 
-function squareName(r, c) {
-  return 'abcdefghijlkmn'[c] + (14 - r);
-}
+// NOTE: no local squareName here — chess-engine.js declares one at top level and
+// duplicate top-level declarations collide in the shared <script> scope. Use
+// CHESS_CONST.squareName (identical signature).
 
 class BoardView {
   constructor(container, opts = {}) {
@@ -134,7 +134,7 @@ class BoardView {
           cell.dataset.r = r;
           cell.dataset.c = c;
           cell.setAttribute('role', 'gridcell');
-          cell.setAttribute('aria-label', squareName(r, c));
+          cell.setAttribute('aria-label', CHESS_CONST.squareName(r, c));
           this._fillCell(cell, engine.grid[r][c], r, c);
         }
         if (this.selected && this.selected[0] === r && this.selected[1] === c) {
@@ -386,6 +386,5 @@ class BoardView {
 
 if (typeof window !== 'undefined') {
   window.BoardView = BoardView;
-  window.squareName = squareName;
   window.rotatePoint = rotatePoint;
 }
