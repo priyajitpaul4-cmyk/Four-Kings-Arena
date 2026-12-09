@@ -1,0 +1,9 @@
+# dependencies (dev-only: jsdom for tests)
+node_modules/
+
+# QA scratch (the uploaded reference screenshot copy)
+.ref-screenshot.jpg
+
+# misc
+*.log
+.DS_Store

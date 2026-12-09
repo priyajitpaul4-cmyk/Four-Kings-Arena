@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="css/board.css">
 <link rel="stylesheet" href="css/responsive.css">
 <link rel="stylesheet" href="css/game-premium.css">
+<link rel="stylesheet" href="css/screens.css">
 </head>
 <body>
 <div id="app">
@@ -26,8 +27,10 @@
     <nav class="nav-links">
       <button data-nav="home">Home</button>
       <button data-nav="setup">Play</button>
+      <button data-nav="puzzles">Puzzles</button>
       <button data-nav="history">History</button>
       <button data-nav="stats">Profile</button>
+      <button data-nav="help">Help</button>
       <button data-nav="settings">Settings</button>
     </nav>
   </header>
@@ -43,11 +46,19 @@
         <div class="hero-actions">
           <button class="btn btn-primary" data-start-preset="1v3">Play vs Computers</button>
           <button class="btn btn-secondary" data-start-preset="4human">4-Player Local</button>
+          <button class="btn btn-secondary" id="resume-btn-home" style="display:none">Resume saved game</button>
         </div>
         <button class="link-btn hero-invite-link" id="hero-invite-btn">Invite friends (local room code)</button>
       </div>
 
       <div class="home-stats" id="home-stats-cards"></div>
+
+      <div class="home-quick">
+        <button class="quick-card" data-nav="tutorial"><span>🎓</span><b>Learn</b><small>Interactive tutorial</small></button>
+        <button class="quick-card" data-nav="puzzles"><span>🧩</span><b>Puzzles</b><small>15 tactical studies</small></button>
+        <button class="quick-card" data-nav="achievements"><span>🏅</span><b>Achievements</b><small id="quick-ach-count">0 / 12</small></button>
+        <button class="quick-card" data-nav="ranking"><span>🏆</span><b>Ranking</b><small>Arena standings</small></button>
+      </div>
 
       <div class="home-recent">
         <h2>Recent games</h2>
@@ -67,6 +78,8 @@
           <button class="preset-btn" data-preset="3v1">3 Humans + 1 AI</button>
           <button class="preset-btn" data-preset="4human">4 Humans</button>
           <button class="preset-btn" data-preset="4ai">4 AI — Watch Mode</button>
+          <button class="preset-btn" data-preset="practice">Practice vs 1 AI</button>
+          <button class="preset-btn" data-preset="custom">Custom</button>
         </div>
         <p class="hint" id="mode-summary">1 human seat, 3 computer seats.</p>
       </div>
@@ -95,23 +108,37 @@
         <div class="setup-card">
           <h3>Board Theme</h3>
           <select id="board-theme-select" class="select">
-            <option value="classic">Classic</option>
-            <option value="tournament">Tournament</option>
-            <option value="wood">Wood</option>
+            <option value="classic">Classic Wooden</option>
+            <option value="tournament">Tournament Green</option>
+            <option value="wood">Rich Brown</option>
             <option value="midnight">Midnight</option>
             <option value="emerald">Emerald</option>
-            <option value="royal">Royal</option>
+            <option value="royal">Royal Purple</option>
             <option value="golden">Golden</option>
+            <option value="ocean">Ocean</option>
           </select>
         </div>
 
         <div class="setup-card">
           <h3>Piece Style</h3>
           <select id="piece-style-select" class="select">
-            <option value="modern">Modern (layered SVG)</option>
+            <option value="staunton">Staunton</option>
+            <option value="royal">Royal</option>
+            <option value="crystal">Crystal</option>
+            <option value="medieval">Medieval</option>
+            <option value="future">Future</option>
+            <option value="cartoon">Cartoon</option>
             <option value="minimal">Minimal (glyph)</option>
           </select>
-          <p class="hint">Two real, distinct styles are shipped in this build — see README for the full styles roadmap.</p>
+          <p class="hint">Six hand-drawn SVG sets plus the minimal glyph skin.</p>
+        </div>
+
+        <div class="setup-card">
+          <h3>House Rules</h3>
+          <label class="toggle-row"><input type="checkbox" id="opt-castling" checked> Castling (both wings)</label>
+          <label class="toggle-row"><input type="checkbox" id="opt-enpassant" checked> En passant</label>
+          <label class="toggle-row"><input type="checkbox" id="opt-autoqueen" checked> Auto-queen on promotion</label>
+          <p class="hint">These four-player house rules are documented in Help → Rules.</p>
         </div>
 
         <div class="setup-card">
@@ -147,6 +174,7 @@
           <button class="ctrl-btn primary-control" id="ctrl-new" aria-label="Restart game"><span class="ctrl-icon">↻</span><span>Restart</span></button>
           <button class="ctrl-btn primary-control" id="ctrl-flip" aria-label="Rotate pieces and board"><span class="ctrl-icon">♜</span><span>Pieces</span></button>
           <button class="ctrl-btn primary-control" id="ctrl-undo" aria-label="Undo last move"><span class="ctrl-icon">↶</span><span>Undo</span></button>
+          <button class="ctrl-btn primary-control" id="ctrl-redo" aria-label="Redo move"><span class="ctrl-icon">↷</span><span>Redo</span></button>
           <button class="ctrl-btn primary-control" id="ctrl-hint" aria-label="Show a possible move"><span class="ctrl-icon">💡</span><span>Hint</span></button>
           <div class="secondary-controls" aria-label="More game controls">
             <button class="ctrl-btn" id="ctrl-pause">Pause</button>
@@ -186,6 +214,17 @@
           </div>
         </div>
       </div>
+
+      <div class="modal-overlay" id="draw-overlay" style="display:none">
+        <div class="modal">
+          <h2 id="draw-title">Draw offer</h2>
+          <p id="draw-text">Offer a draw to the other players?</p>
+          <div class="modal-actions">
+            <button class="btn btn-secondary" id="draw-decline">Decline</button>
+            <button class="btn btn-primary" id="draw-accept">Accept</button>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- ===================== HISTORY ===================== -->
@@ -212,6 +251,89 @@
       </div>
     </section>
 
+    <!-- ===================== HELP / RULES ===================== -->
+    <section class="screen" id="screen-help">
+      <h1 class="screen-title">Help &amp; Rules</h1>
+      <div class="help-tabs">
+        <button class="help-tab active" data-helptab="rules">4-Player Rules</button>
+        <button class="help-tab" data-helptab="controls">Controls</button>
+        <button class="help-tab" data-helptab="faq">FAQ</button>
+      </div>
+      <div class="help-pane active" id="helptab-rules">
+        <div class="rules-doc">
+          <h3>The board</h3>
+          <p>Four Kings Arena is played on a 14×14 grid with the four 3×3 corners removed — <b>160 playable squares</b> in a cross. Four armies start on the four arms: <b class="c-yellow">Yellow</b> (top), <b class="c-blue">Blue</b> (left), <b class="c-green">Green</b> (right) and <b class="c-red">Red</b> (bottom), 16 pieces each, facing the centre.</p>
+          <h3>Turn order</h3>
+          <p>Play proceeds clockwise: <b class="c-red">Red</b> → <b class="c-blue">Blue</b> → <b class="c-yellow">Yellow</b> → <b class="c-green">Green</b>. Every player moves independently — there are no teams unless you set up a 2v2 seating and agree to team rules.</p>
+          <h3>Check, checkmate &amp; elimination</h3>
+          <p>Only <b>active</b> enemies give check. A player who is <b>checkmated</b> — or <b>stalemated</b> (no legal move while not in check) — is <b>eliminated on the spot</b>: their king is removed and the remaining pieces stay as grey, inert blockers that can still be captured. A player who <b>resigns</b> or <b>runs out of time</b> leaves the game entirely (pieces are removed). A bare king with no legal moves also loses. The <b>last player standing wins</b>. If you somehow capture a king (a safety net for illegal states), that army is eliminated too.</p>
+          <h3>Promotion (pinwheel)</h3>
+          <p>Each army promotes on the rank farthest from its start, walking around the board like a pinwheel: Red promotes on row 6, Blue on column 7, Yellow on row 7, Green on column 6. Pawns promote to Queen, Rook, Bishop or Knight — by default auto-queened (a house-rule toggle lets you choose each time).</p>
+          <h3>Castling (house rule, ON by default)</h3>
+          <p>Each player may castle with any of their unmoved rooks: the king moves two squares toward the rook, the rook hops over. The king may not castle out of, through, or into check from an active enemy. Both wings are allowed. Can be disabled at New Game setup.</p>
+          <h3>En passant (house rule, ON by default)</h3>
+          <p>After a pawn's double step, an enemy pawn on the adjacent file may capture it as if it had moved one square — but only before the double-stepping pawn's next turn (the right expires when its owner is next to move, matching the "one full round" family of 4-player rules). Can be disabled at New Game setup.</p>
+          <h3>Draws</h3>
+          <p>Games are drawn by <b>agreement</b>, by <b>threefold repetition</b> (same position, same player to move, same rights), by the <b>quiet-move rule</b> (50 full moves without a capture or pawn move — tracked per active army in a 4-player game), or by <b>insufficient material</b>.</p>
+          <h3>Scoring</h3>
+          <p>This build is pure last-player-standing: no points for material or checks (unlike chess.com's FFA scoring). Your in-app rating changes with results.</p>
+        </div>
+      </div>
+      <div class="help-pane" id="helptab-controls">
+        <div class="rules-doc">
+          <h3>Mouse / touch</h3>
+          <p>Tap a piece to select it — legal destinations are dotted (capture targets ringed). Tap a destination to move. Pawns reaching their promotion row open a chooser (or auto-queen if enabled).</p>
+          <h3>Keyboard</h3>
+          <p>Click the board (or press Enter) to start the keyboard cursor, then <b>arrow keys</b> to move it, <b>Enter/Space</b> to select or move, <b>Esc</b> to cancel. Game shortcuts: <b>U</b> undo · <b>Shift+U</b> redo · <b>H</b> hint · <b>P</b> pause · <b>R</b> rotate board · <b>M</b> mute.</p>
+          <h3>Board rotation</h3>
+          <p>“Pieces” cycles which army sits nearest you; the four player panels always follow the board so they can never disagree about seating.</p>
+        </div>
+      </div>
+      <div class="help-pane" id="helptab-faq">
+        <div class="rules-doc">
+          <h3>Is this the same as chess.com 4PC?</h3>
+          <p>Very close: same board, seating, turn order, pinwheel promotion and dead-army handling. Differences: chess.com removes dead kings and greys the army (we do too), but chess.com FFA scores points and uses rating-based match rules — we use pure last-player-standing and local ratings. Castling and en passant here are optional house rules documented above.</p>
+          <h3>Can I play online?</h3>
+          <p>Not yet — there is no game server in this build. The Invite button gives you a local room code as a placeholder. Everything else works fully offline.</p>
+          <h3>Where are my settings kept?</h3>
+          <p>In your browser's local storage — profiles, stats, history, saved games and settings never leave your device.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== TUTORIAL ===================== -->
+    <section class="screen" id="screen-tutorial">
+      <h1 class="screen-title">Tutorial</h1>
+      <p class="screen-sub">Ten guided steps through the four-player game. Each step is played on a live board against the engine's rules.</p>
+      <div class="tutorial-list" id="tutorial-list"></div>
+    </section>
+
+    <!-- ===================== PUZZLES ===================== -->
+    <section class="screen" id="screen-puzzles">
+      <h1 class="screen-title">Puzzles &amp; Training</h1>
+      <div class="daily-card" id="daily-card">
+        <h3>📅 Daily challenge</h3>
+        <p id="daily-desc">A new tactical study every day.</p>
+        <button class="btn btn-primary" id="daily-btn">Play today's puzzle</button>
+      </div>
+      <h2 class="section-heading">Tactical studies</h2>
+      <div class="puzzle-grid" id="puzzle-grid"></div>
+    </section>
+
+    <!-- ===================== ACHIEVEMENTS ===================== -->
+    <section class="screen" id="screen-achievements">
+      <h1 class="screen-title">Achievements</h1>
+      <p class="screen-sub" id="ach-summary"></p>
+      <div class="ach-grid" id="ach-grid"></div>
+    </section>
+
+    <!-- ===================== RANKING ===================== -->
+    <section class="screen" id="screen-ranking">
+      <h1 class="screen-title">Arena Ranking</h1>
+      <p class="screen-sub">Local standings — your rating plus the four arena champions.</p>
+      <div class="rank-list" id="rank-list"></div>
+    </section>
+
     <!-- ===================== SETTINGS ===================== -->
     <section class="screen" id="screen-settings">
       <h1 class="screen-title">Settings</h1>
@@ -223,24 +345,47 @@
         <div class="settings-row">
           <span>Board theme</span>
           <select id="set-board-theme" class="select">
-            <option value="classic">Classic</option>
-            <option value="tournament">Tournament</option>
-            <option value="wood">Wood</option>
+            <option value="classic">Classic Wooden</option>
+            <option value="tournament">Tournament Green</option>
+            <option value="wood">Rich Brown</option>
             <option value="midnight">Midnight</option>
             <option value="emerald">Emerald</option>
-            <option value="royal">Royal</option>
+            <option value="royal">Royal Purple</option>
             <option value="golden">Golden</option>
+            <option value="ocean">Ocean</option>
           </select>
         </div>
         <div class="settings-row">
           <span>Piece style</span>
           <select id="set-piece-style" class="select">
-            <option value="modern">Modern (layered SVG)</option>
+            <option value="staunton">Staunton</option>
+            <option value="royal">Royal</option>
+            <option value="crystal">Crystal</option>
+            <option value="medieval">Medieval</option>
+            <option value="future">Future</option>
+            <option value="cartoon">Cartoon</option>
             <option value="minimal">Minimal (glyph)</option>
           </select>
         </div>
         <div class="settings-row"><span>Sound</span><label class="switch"><input type="checkbox" id="set-sound"><span></span></label></div>
+        <div class="settings-row">
+          <span>Master volume</span>
+          <input type="range" id="set-vol-master" min="0" max="100" value="80" class="volume-slider">
+        </div>
+        <div class="settings-row">
+          <span>Music</span>
+          <label class="switch"><input type="checkbox" id="set-music"><span></span></label>
+        </div>
+        <div class="settings-row">
+          <span>Music volume</span>
+          <input type="range" id="set-vol-music" min="0" max="100" value="55" class="volume-slider">
+        </div>
+        <div class="settings-row">
+          <span>Effects volume</span>
+          <input type="range" id="set-vol-sfx" min="0" max="100" value="85" class="volume-slider">
+        </div>
         <div class="settings-row"><span>Animations</span><label class="switch"><input type="checkbox" id="set-animations"><span></span></label></div>
+        <div class="settings-row"><span>3D board tilt</span><label class="switch"><input type="checkbox" id="set-tilt"><span></span></label></div>
         <div class="settings-row"><span>Show legal moves</span><label class="switch"><input type="checkbox" id="set-legal"><span></span></label></div>
         <div class="settings-row"><span>Show coordinates</span><label class="switch"><input type="checkbox" id="set-coords"><span></span></label></div>
         <div class="settings-row"><span>Move confirmation</span><label class="switch"><input type="checkbox" id="set-confirm"><span></span></label></div>
@@ -250,6 +395,7 @@
             <option value="10">10s</option><option value="20">20s</option><option value="30">30s</option>
           </select>
         </div>
+        <div class="settings-row"><span>Hints allowed per game</span><label class="switch"><input type="checkbox" id="set-hints"><span></span></label></div>
       </div>
     </section>
 
@@ -259,7 +405,7 @@
   <nav class="bottomnav">
     <button data-nav="home"><span class="ic">♛</span>Home</button>
     <button data-nav="setup"><span class="ic">▶</span>Play</button>
-    <button data-nav="history"><span class="ic">☰</span>History</button>
+    <button data-nav="puzzles"><span class="ic">🧩</span>Puzzles</button>
     <button data-nav="stats"><span class="ic">◆</span>Profile</button>
     <button data-nav="settings"><span class="ic">⚙</span>Settings</button>
   </nav>
@@ -281,11 +427,13 @@
 <script src="js/storage.js"></script>
 <script src="js/chess-engine.js"></script>
 <script src="js/ai.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/pieces.js"></script>
 <script src="js/timer.js"></script>
 <script src="js/board.js"></script>
 <script src="js/arena.js"></script>
-<script src="js/pieces.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/training.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

@@ -1,275 +1,126 @@
-# Four Kings Arena
+# ♛ Four Kings Arena — 4-Player Chess
 
-**4-Player Chess • Play • Compete • Solve**
+A complete, playable **four-player chess** game for the browser — vanilla HTML/CSS/ES6 JavaScript, no build step, no framework, works offline (PWA). Four armies (Yellow, Blue, Green, Red) fight on one cross-shaped board until a single player is left standing.
 
-A four-player chess arena built with plain HTML5, CSS3, and vanilla ES6+
-JavaScript. No frameworks, no build step, no backend, no API keys. Open
-`index.html` and play.
+![board](assets/icons/icon.svg)
 
 ---
 
-## What changed in this upgrade (v2)
+## The rules of Four Kings Arena
 
-This version upgrades the original build without removing anything that
-already worked. Summary of what's new:
+This game implements a **real four-player rules engine** — not two-player chess with extra pieces. The exact rules used (and enforced by `js/chess-engine.js`) are:
 
-- **True four-sided arena structure.** The four player panels are no
-  longer hardcoded to a screen position — `js/arena.js`'s
-  `applyPanelOrientation()` is the single place that decides which panel
-  sits top/left/right/bottom, driven by whichever colour is currently
-  facing the viewer at the bottom. Flip the board and the panels (with
-  their timers, names, and captured pieces) rotate with it; they never
-  end up disconnected from their player.
-- **Real dynamic board sizing**, not a `min(88vw, 640px)` guess. `ArenaFit`
-  in `js/arena.js` measures actual available space top-down from the
-  viewport (accounting for nav bars, the panels, the controls/history
-  column, and all padding/margins) via `ResizeObserver` plus
-  `window.resize` / `orientationchange` / `visualViewport.resize`
-  listeners, and recalculates on every layout-relevant change. Verified
-  by an automated headless-browser sweep across all of 320×640 through
-  1920×1080, portrait and landscape, including live window-resize chains
-  (not just fresh loads) — zero horizontal or vertical overflow, and the
-  board stays perfectly square, at every size tested.
-  - Two real sizing bugs were found and fixed while building this: (1)
-    the board's wrapper element has no independent height in CSS (it
-    hugs its child), so measuring `wrapEl.clientHeight` was circular —
-    it just reflected whatever height the board already had, not the
-    real available space, so tall/short viewports weren't detected
-    correctly; and (2) the initial height budget didn't account for the
-    fourth player's panel row *and* its grid gap sitting below the board
-    inside the arena itself, which under-subtracted and caused ~100px+ of
-    page overflow on several desktop sizes. Both are fixed by deriving
-    height top-down from `getBoundingClientRect()`/viewport measurements
-    that don't depend on the board's own current size, and by explicitly
-    subtracting the bottom panel's rendered height and the grid gap.
-- **Seat-based game modes** replace the old fixed "vs AI / local" toggle.
-  Every colour is independently Human or Computer, which is what makes
-  1 vs 3, 2 vs 2, 3 vs 1, 4 humans, and 4-AI Watch Mode all fall out of
-  the same code path (`seats` in `app.js`) instead of five near-duplicate
-  branches. Quick-preset buttons fill in a sensible default; every seat
-  remains individually editable afterward.
-- **Captured pieces now live inside each player's own panel** (matching
-  the reference screenshot's per-player structure) instead of a separate
-  global panel.
-- **Timer visuals upgraded**: the active player's clock gets a gold glow
-  and a slow pulse, low time turns amber, under-10-seconds turns red and
-  pulses faster, and a timed-out clock reads "TIME OUT" instead of 0:00.
-- **A second, original piece style ("Modern")**: layered inline SVG with
-  a two-stop gradient and a drop-shadow filter per piece
-  (`js/pieces.js`), selectable alongside the original glyph style
-  ("Minimal"). Both are real and finished — see the honesty note below
-  on why it's two styles, not four.
-- **Golden board theme** added (6 themes total, as before, plus this one).
-- **Invite Friends**: a room-code generator with Copy and Web-Share-API
-  share, explicitly labelled as a placeholder for future online
-  multiplayer rather than pretending to be real networking.
-- Mobile controls bar is now a genuinely compact single-row, horizontally
-  scrollable toolbar instead of wrapping across 2–3 rows and eating
-  vertical space the board needed.
-- On narrow screens the move-history panel is now a collapsed drawer
-  (tap "Move history" to expand/collapse) instead of an always-open box,
-  so a long move list doesn't slowly eat into the board's space as a
-  game goes on — the board is sized against the *collapsed* height.
+### Board
+- A **14×14 grid with the four 3×3 corners removed** = **160 playable squares**, forming a cross.
+- Four armies of 16 pieces start on the four arms, facing the centre:
+  - **Yellow** — top arm (row 0 back rank `R N B K Q B N R`, pawns on row 1, cols 3–10)
+  - **Blue** — left arm (col 0 back rank `R N B Q K B N R`, pawns on col 1, rows 3–10)
+  - **Green** — right arm (col 13 back rank `R N B Q K B N R`, pawns on col 12, rows 3–10)
+  - **Red** — bottom arm (row 13 back rank `R N B Q K B N R`, pawns on row 12, cols 3–10)
 
-### Honesty note on this pass's own scope
+### Turn order
+Clockwise: **Red → Blue → Yellow → Green**. Each player moves independently (free-for-all). 2v2 team play is a seating convention agreed by the players; the engine itself is FFA.
 
-The upgrade brief for this round asked for the same large surface as
-before, plus: 30+ verified puzzles with hints, a 19-lesson interactive
-"Learn Chess" section, a full replay scrubber, local rankings, and four
-complete "3D" piece style families. None of those are in this ZIP, for
-the same reason as before — puzzle/lesson content needs to be authored
-and verified, not generated as filler, and four fully-distinct piece
-style families is a large illustration project on its own. Building
-fake or half-working versions of these would fail this brief's own "no
-dummy features" requirement worse than leaving them out. What *is* in
-this build (listed above and in the section below) was tested end-to-end
-with an automated headless-browser pass, not just written and assumed to
-work — that included catching and fixing the two layout bugs above.
+### Check & checkmate
+- Only **active** enemies give check. Eliminated armies cannot check anyone.
+- A player who is **checkmated** (in check, no legal move) is **eliminated immediately**.
+- A player who is **stalemated** (no legal move, *not* in check) is **also eliminated** — this is the standard four-player treatment, and it makes mating nets in the centre far more dangerous than in two-player chess.
+- A bare king with no legal moves loses. Capturing a king (normally impossible) eliminates that army as a safety net.
 
+### Elimination
+- **Checkmate / stalemate** → the king is removed and the army's remaining pieces stay on the board as grey, inert blockers that can still be captured (they cannot move or give check).
+- **Resignation / timeout** → the whole army is removed from the board.
 
-## What's actually in this build (read this first)
+### Promotion (pinwheel)
+Each army promotes on the rank farthest from its start, rotating around the board:
 
-The original brief for this project asked for a huge amount of scope —
-puzzle databases, a rating ladder, replay systems, 8 AI tiers with an
-optional Stockfish engine, full game-history dashboards, and more, all
-"complete and professional" in a single pass. Shipping fake or stub
-versions of those to hit a checklist would be worse than not shipping
-them, so here's an honest account of what's real:
+| Army | Promotes on |
+|------|-------------|
+| Red | row 6 |
+| Blue | column 7 |
+| Yellow | row 7 |
+| Green | column 6 |
 
-**Fully implemented and working:**
-- A genuine 4-player chess rules engine (see "Rules" below) — not a
-  reskinned 2-player engine.
-- Five seat-based game modes from one generic engine: **1 vs 3
-  Computers**, **2 Humans vs 2 Computers**, **3 Humans vs 1 Computer**,
-  **4 Human Players** (local hotseat), and **4 AI Watch Mode** — every
-  colour is independently Human or Computer, so these aren't five
-  separate code paths.
-- Five distinct AI difficulty levels (random → 2-ply minimax). No fake
-  "AI" that just plays randomly at every level.
-- Independent, real countdown clocks per player with increment, all the
-  requested time-control presets, plus a custom option.
-- Legal move highlighting, capture indicators, check highlighting, last
-  move highlighting, board flip/orientation, drag-and-drop and tap-to-move.
-- Move history, per-player captured-pieces tracking (shown inside each
-  player's own panel), pause/resume, resign, draw (by agreement), undo
-  (in games with 2+ human seats).
-- A results screen, lightweight game history, and a profile/stats page
-  with an in-app (not FIDE) rating.
-- Light/dark mode, 7 board themes (added Golden), two real piece styles
-  (glyph "Minimal" and layered-SVG "Modern"), generated Web Audio sound
-  effects (no external/copyrighted audio), settings persisted to
-  `localStorage`.
-- A true four-sided arena layout on every screen size — player panels
-  are locked to their board side (top/left/right/bottom) and rotate
-  together with the board on flip; see "What changed in this upgrade"
-  above for how the dynamic board-sizing engine works.
-- An Invite Friends room-code UI (clearly a placeholder for future online
-  multiplayer, not real networking).
-- Fully responsive layout (phone/tablet/desktop, portrait/landscape) and
-  a PWA manifest + service worker for offline play once loaded.
+Pawns promote to **Queen, Rook, Bishop or Knight**. Default: auto-queen (house-rule toggle lets you choose each time).
 
-**Deliberately deferred / simplified** (see rationale inline in the code,
-especially `js/ai.js` and `js/chess-engine.js`):
-- **Puzzle mode, a "Learn Chess" lesson series, training drills, a full
-  replay-scrubber UI, and local rankings** are still not included, for
-  the same reason as before: this content needs to be authored and
-  verified (correct positions, correct solutions, correct explanations),
-  not generated as filler. `data/` is left ready for a future
-  `puzzles.json`.
-- **No Stockfish integration.** Stockfish's search and evaluation are
-  built for 2-player 8x8 chess; adapting it to a 4-army cross-shaped
-  board with elimination rules would mean rewriting its core, not
-  "integrating" it. Level 5 (Expert) is a from-scratch 2-ply minimax
-  instead.
-- **AI difficulty is 5 levels, not 8**, because levels 6–8 in the brief
-  effectively asked for engine strength this architecture can't honestly
-  deliver — better to have 5 levels that really do play differently than
-  8 labels over 3 real behaviors.
-- **Two piece styles, not four.** "Modern" (layered SVG) and "Minimal"
-  (glyph) are both real and finished. A second "3D Classic" or
-  "Tournament" family would mean drawing a second full original piece
-  set from scratch — a real illustration project, not a quick style
-  variant — so it's left for a future pass rather than faked with a
-  filter or relabeled duplicate.
-- **No online multiplayer.** Invite Friends generates a shareable room
-  code but there's no server behind it yet — see "Future online
-  multiplayer" below for exactly how `NetworkService` would slot in
-  alongside the existing seat-configuration model without a rewrite.
-- Pawns auto-promote to Queen (no promotion-choice dialog yet).
-- No en passant or castling (see "Rules" below).
+### House rules (can be toggled at New Game setup)
+- **Castling** (ON by default): each player may castle with any unmoved rook — the king moves two squares toward the rook and the rook hops over. The king may not castle out of, through, or into check from an active enemy. Both wings allowed.
+- **En passant** (ON by default): after a pawn's double step, an enemy pawn on the adjacent file may capture as if it had moved one square — but only before the double-stepping pawn's army moves again (the right expires at the start of its owner's next turn, or immediately if that army is gone).
 
-None of this is hidden in the UI — the app never claims a feature it
-doesn't have.
+### Draws
+- Agreement · threefold repetition (position + turn + castling/en-passant rights) · quiet-move rule (50 full moves without capture or pawn move) · insufficient material.
+
+### Winning
+**The last player standing wins.** There is no points-based scoring in this build (unlike chess.com FFA) — results drive your local rating instead.
+
+*Difference from chess.com 4PC:* chess.com FFA scores points for pieces/checks and removes dead kings; here the game is pure last-player-standing, dead kings leave the board with grey blocker pieces, and castling/en passant are documented house-rule toggles. Everything else — board geometry, seating, turn order, pinwheel promotion, dead-army handling — matches the standard variant.
 
 ---
 
-## Rules used for 4-Player Chess
+## Features
 
-Board: a cross-shaped 14×14 grid (a normal 8×8 board with an extra 3×3
-army wing attached to each side, corners removed). Red (bottom) and
-Yellow (top) each field a normal chess army rotated to face the centre;
-Blue (left) and Green (right) do the same rotated 90°.
+**Game modes** — 1 Human + 3 AI · 2 Humans + 2 AI · 3 Humans + 1 AI · 4 Humans (hot-seat) · 4 AI (watch mode) · Practice duel (2 armies) · Custom seat setup. (Online multiplayer needs a server and is honestly marked as “not yet” in the app — the Invite button issues a local room code placeholder.)
 
-- Standard piece movement (pawn, knight, bishop, rook, queen, king),
-  restricted to valid board cells.
-- Pawns move toward the centre of the board and promote to Queen on
-  reaching the far edge of their file/rank.
-- **A player is eliminated when checkmated, resigns, or times out.**
-  On elimination their pieces stay on the board (frozen, and shown
-  faded) rather than being removed — they can still be captured by
-  others, and can no longer give or block check.
-- Capturing an enemy king (a rare pseudo-legal event that shouldn't
-  normally arise once checkmate detection triggers first) also
-  eliminates that player instantly, as a safety net.
-- If a player has no legal move and is **not** in check, their turn is
-  skipped rather than ending the game (documented simplification of
-  "stalemate" for a 4-player context).
-- The game ends when only one player remains active (they win), or by
-  mutual draw agreement, or if every remaining player is simultaneously
-  unable to move.
-- No en passant, no castling.
-- Turn order is fixed: Red → Blue → Yellow → Green → Red…
+**AI** — four levels (Beginner / Easy / Medium / Expert) with real search: material + safety + check/mate awareness, mate-in-1 detection, promotion bonuses.
 
-This is one reasonable ruleset among several used across different
-4-player chess implementations; it is not an official FIDE variant.
+**Gameplay** — new game, pause/resume, restart, **undo/redo** (clocks restored too), hint (engine analysis with a reason), legal-move highlights, full move history (long algebraic: `d2-d4`, `e5xf6`, `Ng1xf3`, `O-O`, `d7-e8=Q`), captured pieces per player, elimination and winner ceremony, rematch, draw offers, resign.
+
+**Clocks** — independent timers for all four players with increments: 1+0, 1+1, 2+0, 2+1, 3+0, 3+2, 5+0, 5+3, 10+0, 10+5, 15+10, 30+0, 30+20, custom minutes+increment. Low-time warnings, tenths under 10s, timeout = elimination.
+
+**Save/resume** — autosave after every move; resume from the home screen.
+
+**Sound & music** — Web Audio (no audio files): per-event SFX (select, move, capture, illegal, check, checkmate, promote, eliminate, victory, defeat, click, new-game, timer warning, draw) plus generative background music (lobby/gameplay/victory/defeat tracks). Master / music / SFX volume sliders, mute toggles, all persisted. Audio is gesture-gated — nothing autoplays before the first interaction.
+
+**Customisation** — 8 board themes (Classic Wooden, Tournament Green, Rich Brown, Midnight, Emerald, Royal Purple, Golden, Ocean) · 6 parametric SVG piece skins (Staunton, Royal, Crystal, Medieval, Future, Cartoon) + minimal glyph skin · light/dark UI · 3D board tilt · animations on/off · move confirmation · coordinate and legal-move toggles.
+
+**Learn & train** — interactive 10-step tutorial · 15 engine-verified tactical puzzles (mate in 1, mate in 2, forks, skewers, promotion, defence) · daily challenge · puzzle goal checking is done by the engine itself (a puzzle is solved when the engine proves the goal).
+
+**Meta** — profile with rating & categories, statistics with results chart, game history (delete-able), 12 achievements, local arena ranking.
+
+**Accessibility** — full keyboard control (arrow-key board cursor, Enter/Space to move, Esc to cancel; U undo, Shift+U redo, H hint, P pause, R rotate, M mute), touch-friendly targets, ARIA labels on board and controls, responsive layout (desktop side panels → mobile top/bottom panels).
 
 ---
 
-## Project structure
+## Running it
 
-```
-Four-Kings-Arena/
-├── index.html
-├── manifest.json
-├── service-worker.js
-├── README.md
-├── css/
-│   ├── style.css        (design system, screens, modals)
-│   ├── board.css        (board geometry, panels, controls)
-│   └── responsive.css   (phone/tablet/desktop/landscape rules)
-├── js/
-│   ├── storage.js        (single localStorage access point)
-│   ├── chess-engine.js   (rules engine — see above)
-│   ├── ai.js             (5-level AI)
-│   ├── timer.js          (per-player clocks)
-│   ├── board.js          (board rendering + input)
-│   ├── arena.js          (dynamic board sizing + panel-to-side orientation)
-│   ├── pieces.js         (original layered-SVG "Modern" piece style)
-│   ├── ui.js             (Web Audio sounds, toasts)
-│   └── app.js            (screens, seat-based setup, game orchestration, invite)
-├── data/                 (reserved for future puzzles.json / openings.json)
-└── assets/icons/         (generated SVG app icons)
+No build step. Either open `index.html` directly, or serve the folder:
+
+```bash
+python3 -m http.server 8080
+# → http://localhost:8080
 ```
 
-## Data storage
+## Tests
 
-Everything is stored under `localStorage` keys prefixed `fka:` via
-`js/storage.js` — settings, profile/rating, and recent game history
-(capped at the last 100 games). No account or login is required.
+```bash
+node tests/engine.test.js    # rules engine: 187 assertions
+node tests/ai.test.js        # AI levels: 30 assertions
+node tests/puzzles.test.js   # puzzles + tutorial verified against engine: 396 assertions
+npm install --no-save jsdom && node tests/smoke.test.js  # full-app boot/interaction smoke: 42 assertions
+```
 
-## Future online multiplayer (not built, but planned for)
+Every puzzle and tutorial step in `js/training.js` is verified by the test suite against the real engine — solutions are legal and the goals (mate, fork, promotion, defence) are engine-proved, including “every defence loses” for the mate-in-2 studies.
 
-The Invite Friends room code is intentionally just a shareable string
-today — there's no server behind it. The current game loop lives
-entirely in `app.js`'s `game` object and its `seats` configuration
-(`{ red: {type, name}, ... }`), driven by local function calls
-(`playMove`, `onTimeout`, etc.). To add real online play later:
+## Project layout
 
-1. Introduce a `NetworkService` module alongside `storage.js` exposing
-   `connect(roomCode)`, `sendMove(move)`, `onRemoteMove(cb)`. The
-   existing room-code generator in `app.js` (`generateRoomCode`) is
-   already the right shape of identifier to hand to it.
-2. Add a `type: 'remote'` seat alongside the existing `'human'`/`'ai'`
-   in the `seats` model, so a remote player's seat just needs a third
-   branch in `humanControlsCurrentPlayer()` and `maybeRunAI()` rather
-   than new game-mode logic.
-3. Feed remote moves into the existing `engine.makeMove()` /
-   `renderAll()` pipeline exactly as AI moves are today in
-   `maybeRunAI()` — the rendering and clock code doesn't care whether a
-   move came from a human, the local AI, or the network.
-4. A basic WebSocket relay or Firebase Realtime Database can back
-   `NetworkService`; neither is required to run the current offline app.
+```
+index.html            screens + modals
+css/                  style · board (themes, pieces) · responsive · game-premium · screens
+js/chess-engine.js    4-player rules engine (moves, check/mate, castling, en passant,
+                      promotion pinwheel, eliminations, draws, serialize/restore)
+js/ai.js              4-level AI + hint analysis
+js/audio.js           SoundManager + generative MusicEngine
+js/pieces.js          6 parametric SVG piece skins + glyph skin
+js/board.js           BoardView: rendering, input, animation, promotion chooser, keyboard
+js/arena.js           board fitting + panel orientation lockstep
+js/timer.js           4 independent clocks with increment
+js/storage.js         namespaced localStorage (settings, profile, history, saves)
+js/training.js        15 puzzles + 10 tutorial steps + daily challenge (engine-verified)
+js/ui.js              toast + confirm helpers
+js/app.js             orchestration: modes, game flow, screens, settings, save/resume
+tests/                engine · ai · puzzles · full-app smoke (jsdom)
+```
 
-## Converting to an Android/iOS app with Capacitor
+## Storage
 
-This project needs no build step to run as-is, but it's structured so it
-can be wrapped with [Capacitor](https://capacitorjs.com/) later:
-
-1. Install Node.js (LTS) from nodejs.org.
-2. From the project folder: `npm init -y`
-3. `npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/ios`
-4. `npx cap init "Four Kings Arena" "com.yourname.fourkingsarena" --web-dir .`
-5. `npx cap add android` (and/or `npx cap add ios`)
-6. `npx cap copy`
-7. `npx cap open android` — opens Android Studio; build/run from there,
-   or use Build → Generate Signed Bundle/APK for a release build.
-8. For iOS, `npx cap open ios` opens Xcode (macOS + Xcode required).
-
-No code changes should be required for a first build, since the app
-already avoids `localStorage`-incompatible APIs and works fully offline.
-
-## Browser support notes
-
-Built and tested against current Chrome/Edge/Firefox/Safari on desktop
-and Android/iOS mobile browsers. Uses CSS Grid, `aspect-ratio`, and the
-Web Audio API — all standard in browsers from the last several years.
+Everything stays on-device under `fka:*` keys: `fka:settings`, `fka:profile`, `fka:history`, `fka:stats`, `fka:save`, `fka:puzzles`, `fka:ach`.
