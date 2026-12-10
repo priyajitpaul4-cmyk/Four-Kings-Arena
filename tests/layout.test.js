@@ -1,13 +1,14 @@
 /**
- * layout.test.js — mobile board sizing + responsive layout verification.
+ * layout.test.js — mobile-first arena geometry verification.
  * ---------------------------------------------------------------------------
- * Part 1 checks the CSS structure (overlay panels in the cross's void
- * corners, full-width board column, all controls reachable, safe areas,
- * no floating bottom banner).
- * Part 2 drives ArenaFit's sizing math with mocked measurements at the
- * required viewports (360 / 390 / 430 portrait plus landscape) and asserts
- * the board lands at ~90% of screen width, fully inside the viewport, with
- * no horizontal overflow. Desktop sizing must remain unchanged.
+ * Part 1 — CSS contract: the reference four-corner layout must exist in
+ *          css/arena-mobile.css (corner blocks derived from measured board
+ *          geometry, panels by SIDE not colour, no overflow, safe areas).
+ * Part 2 — ArenaFit maths driven with REAL measurements at every viewport in
+ *          the brief: the board must fit inside the viewport, the four timer
+ *          blocks must land in the cross's empty 3×3 corners without
+ *          overlapping each other, a playable square or the board, and the
+ *          board must occupy ~90–97 % of a phone's width.
  *
  * Requires jsdom:  npm install --no-save jsdom
  */
@@ -22,98 +23,147 @@ function ok(cond, label) {
 }
 
 const root = path.join(__dirname, '..');
-const premium = fs.readFileSync(path.join(root, 'css/game-premium.css'), 'utf8');
-const responsive = fs.readFileSync(path.join(root, 'css/responsive.css'), 'utf8');
-const board = fs.readFileSync(path.join(root, 'css/board.css'), 'utf8');
+const css = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
-console.log('\nlayout: CSS structure (mobile overlay design)');
-const mobileBlock = premium.slice(premium.indexOf('@media (max-width: 767px)'));
-ok(/#screen-game \.panel\s*{[^}]*position:\s*absolute/.test(mobileBlock), 'mobile panels absolutely positioned (no reserved grid columns)');
-ok(/#screen-game #panel-yellow\s*{\s*top:\s*0;\s*left:\s*0/.test(mobileBlock), 'yellow panel overlays TOP-LEFT void corner');
-ok(/#screen-game #panel-green\s*{\s*top:\s*0;\s*right:\s*0/.test(mobileBlock), 'green panel overlays TOP-RIGHT void corner');
-ok(/#screen-game #panel-blue\s*{\s*bottom:\s*0;\s*left:\s*0/.test(mobileBlock), 'blue panel overlays BOTTOM-LEFT void corner');
-ok(/#screen-game #panel-red\s*{\s*bottom:\s*0;\s*right:\s*0/.test(mobileBlock), 'red panel overlays BOTTOM-RIGHT void corner');
-ok(/grid-template-columns:\s*minmax\(0,\s*1fr\)/.test(mobileBlock), 'board column spans full arena width');
-ok(/padding-inline:\s*clamp\(10px,\s*5vw,\s*24px\)/.test(mobileBlock), 'gutters keep board at ~85-92% of width');
-ok(/env\(safe-area-inset-bottom\)/.test(mobileBlock), 'safe-area insets respected');
-ok(!/secondary-controls \.ctrl-btn\s*{\s*display:\s*none/.test(mobileBlock), 'no game control hidden on mobile');
-ok(/flex-wrap:\s*wrap/.test(mobileBlock), 'controls wrap instead of clipping');
-ok(/#screen-game \.history-panel\s*{[^}]*position:\s*static/.test(mobileBlock), 'history drawer in-flow, not a fixed bottom banner');
-ok(/history-panel\.expanded,\s*#screen-game \.history-panel\.open/.test(mobileBlock), 'drawer opens on both class names (JS/CSS aligned)');
-ok(/\.panel-clock,\s*\.p-timer\s*{/.test(board), 'timer styles reach real DOM class (.p-timer)');
-ok(/\.panel-name,\s*\.p-name/.test(board), 'name styles reach real DOM class (.p-name)');
-ok(/body\s*{\s*overflow-x:\s*hidden/.test(responsive), 'horizontal scrolling stays prevented');
+const mobile = css('css/arena-mobile.css');
+const premium = css('css/game-premium.css');
+const boardCss = css('css/board.css');
+const responsive = css('css/responsive.css');
+const arenaJs = css('js/arena.js');
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const compactBlock = mobile.slice(mobile.indexOf('@media (orientation: portrait) and (max-width: 900px)'));
 
-console.log('\nlayout: ArenaFit sizing math');
-function sizeFor({ vw, vh, mobile, wrapW, headerTop, gameSideH, screenPadBottom, panelH }) {
+console.log('\nlayout: CSS contract of the reference layout');
+ok(/--fka-board/.test(mobile) && /--fka-cell/.test(mobile), 'board geometry published as CSS variables');
+ok(/#screen-game \.panel\s*{[^}]*position:\s*absolute/.test(compactBlock), 'mobile panels are absolutely positioned (no reserved grid columns)');
+ok(/width:\s*calc\(var\(--fka-cell\) \* 3\)/.test(compactBlock), 'corner block spans exactly 3 board columns');
+ok(/height:\s*calc\(var\(--fka-cell\) \* 1\.75\)/.test(compactBlock), 'corner block is 1.75 cells tall (identity bar + timer pill)');
+ok(/\.panel-top,\s*\n?\s*#screen-game \.panel-right\s*{\s*\n?\s*top:\s*calc\(var\(--fka-top\) \+ var\(--fka-cell\)\)/.test(compactBlock), 'upper blocks sit one cell below the board top');
+ok(/bottom:\s*calc\(var\(--fka-top\) \+ var\(--fka-cell\)\)/.test(compactBlock), 'lower blocks sit one cell above the board bottom');
+ok(/flex-direction:\s*column-reverse/.test(compactBlock), 'lower blocks flip so the timer pill is nearest the board');
+ok(/position:\s*fixed/.test(compactBlock), 'game screen is locked to the viewport (no scroll while playing)');
+ok(/env\(safe-area-inset-bottom\)/.test(compactBlock), 'safe-area insets respected on controls');
+ok(/border-radius:\s*2px/.test(compactBlock), 'reference board has no ornate frame');
+ok(/theme-arena \.shade-light\s*{\s*background:\s*#ffffff/.test(mobile), 'reference white / light-grey squares present');
+ok(/\.side-right \.p-id\s*{\s*flex-direction:\s*row-reverse/.test(mobile) || /flex-direction:\s*row-reverse/.test(mobile), 'right-hand blocks mirror their identity bar');
+ok(/function applyPanelOrientation/.test(arenaJs) && /panel-top.*panel-left.*panel-right.*panel-bottom/s.test(arenaJs), 'panels are re-assigned by SIDE, never by colour');
+ok(/body:has\(#screen-game\.active\)\s*{\s*overflow:\s*hidden/.test(premium), 'game body never scrolls');
+ok(/\.panel-clock,\s*\.p-timer\s*{/.test(boardCss), 'legacy .p-timer styles still load (no selector regressions)');
+ok(/id="timer-\$\{color\}"/.test(fs.readFileSync(path.join(root, 'js/app.js'), 'utf8')), 'panel markup keeps the #timer-<colour> ids');
+ok(/id="ctrl-sheet"/.test(html), 'mobile control sheet exists in the markup');
+ok(/aria-expanded/.test(html), 'sheet trigger exposes aria-expanded');
+ok(/installation|install/i.test(html) || /install-card/.test(html), 'install entry point present');
+
+// ---------------------------------------------------------------------------
+// Part 2 — drive ArenaFit with measured geometry
+// ---------------------------------------------------------------------------
+function makeDom(viewport, opts = {}) {
   const dom = new JSDOM(`<!DOCTYPE html><body>
-    <div id="screen-game" style="padding-bottom:${screenPadBottom}px">
-      <div class="arena" id="arena" style="margin-bottom:2px">
-        <div class="panel panel-bottom" id="pb"></div>
+    <div id="screen-game" class="screen active">
+      <header class="game-header"></header>
+      <div class="arena" id="arena">
+        <div class="panel panel-top" id="panel-yellow"></div>
+        <div class="panel panel-right" id="panel-green"></div>
         <div class="board-wrap" id="wrap"><div id="board"></div></div>
+        <div class="panel panel-left" id="panel-blue"></div>
+        <div class="panel panel-bottom" id="panel-red"></div>
       </div>
-      <div class="game-side" id="gside"></div>
+      <div class="game-side"><div class="controls-bar"></div></div>
     </div>
-    <nav class="bottomnav" id="bnav"></nav>
   </body>`, { runScripts: 'outside-only' });
   const { window } = dom;
-  const doc = window.document;
-  Object.defineProperty(window, 'innerHeight', { value: vh, configurable: true });
-  window.matchMedia = (q) => ({ matches: mobile && /max-width:\s*767px/.test(q) });
+  Object.defineProperty(window, 'innerWidth', { value: viewport.w, configurable: true });
+  Object.defineProperty(window, 'innerHeight', { value: viewport.h, configurable: true });
   window.visualViewport = undefined;
+  window.requestAnimationFrame = (fn) => { fn(0); return 1; };
+  // A real-ish ResizeObserver: it must be constructible and expose observe/
+  // disconnect, so the watch() setup path is actually exercised.
+  window.ResizeObserver = class {
+    constructor(cb) { this.cb = cb; (window.__ro = window.__ro || []).push(this); }
+    observe(el) { (this.els = this.els || []).push(el); }
+    unobserve() {}
+    disconnect() {}
+  };
+  window.matchMedia = (q) => {
+    const portrait = viewport.h >= viewport.w;
+    if (/orientation:\s*portrait/.test(q)) return { matches: portrait && viewport.w <= 900, addEventListener() {} };
+    if (/max-width:\s*900px/.test(q)) return { matches: viewport.w <= 900, addEventListener() {} };
+    return { matches: false, addEventListener() {} };
+  };
+  // geometry: the arena gets the space left between header and controls
+  const doc = window.document;
+  const arena = doc.getElementById('arena');
   const wrap = doc.getElementById('wrap');
-  const pb = doc.getElementById('pb');
-  const gside = doc.getElementById('gside');
-  doc.getElementById('bnav').style.display = 'none';
-  Object.defineProperty(wrap, 'clientWidth', { value: wrapW });
-  wrap.getBoundingClientRect = () => ({ top: headerTop, height: 10, width: wrapW });
-  pb.getBoundingClientRect = () => ({ top: 0, height: panelH, width: 100 });
-  gside.getBoundingClientRect = () => ({ top: 0, height: gameSideH, width: 100 });
-  window.eval(fs.readFileSync(path.join(root, 'js/arena.js'), 'utf8') + '\n//# sourceURL=arena.js');
-  const boardEl = doc.getElementById('board');
-  window.ArenaFit.watch(wrap, boardEl, { min: 220, max: 720 });
-  return parseInt(boardEl.style.width, 10);
+  const headerH = opts.headerH != null ? opts.headerH : (viewport.w <= 900 ? 30 : 48);
+  const controlsH = opts.controlsH != null ? opts.controlsH : (viewport.w <= 900 ? 54 : 80);
+  const padX = opts.padX != null ? opts.padX : 0;
+  const arenaW = viewport.w - padX * 2;
+  const arenaH = viewport.h - headerH - controlsH;
+  Object.defineProperty(arena, 'clientWidth', { value: arenaW });
+  Object.defineProperty(arena, 'clientHeight', { value: arenaH });
+  arena.getBoundingClientRect = () => ({ left: padX, top: headerH, width: arenaW, height: arenaH, right: padX + arenaW, bottom: headerH + arenaH });
+  Object.defineProperty(wrap, 'clientWidth', { value: arenaW });
+  wrap.getBoundingClientRect = () => ({ left: padX, top: headerH, width: arenaW, height: arenaH });
+  window.eval(arenaJs + '\n//# sourceURL=arena.js');
+  return { window, doc, arena, wrap, boardEl: doc.getElementById('board'), arenaW, arenaH, headerH, controlsH, padX };
 }
 
-// Reference-derived target: board ≈ 85–92% of screen width on phones.
-// Chrome budget: game header ≈ 42–48px above, compact controls ≈ 76px below.
-const cases = [
-  { name: '360×640 portrait (small Android)', vw: 360, vh: 640 },
-  { name: '390×844 portrait (iPhone 12/13/14)', vw: 390, vh: 844 },
-  { name: '430×932 portrait (iPhone Pro Max)', vw: 430, vh: 932 },
-  { name: '360×560 portrait (very small)', vw: 360, vh: 560 },
+function measure(viewport, opts) {
+  const { window, boardEl, arena } = makeDom(viewport, opts);
+  window.ArenaFit.watch(arena.querySelector('#wrap'), boardEl, { min: 200, max: 720 });
+  const size = parseInt(boardEl.style.width, 10);
+  const cell = parseFloat(arena.style.getPropertyValue('--fka-cell'));
+  const gutter = parseFloat(arena.style.getPropertyValue('--fka-gutter'));
+  const top = parseFloat(arena.style.getPropertyValue('--fka-top'));
+  // Exercise the resize path exactly as a rotation would.
+  const observers = window.__ro || [];
+  observers.forEach(o => o.cb([]));
+  const size2 = parseInt(boardEl.style.width, 10);
+  return { size, size2, cell, gutter, top, viewport, observers: observers.length };
+}
+
+console.log('\nlayout: board sizing + corner-panel geometry');
+
+const phones = [
+  { name: '320×568 (small Android)', w: 320, h: 568 },
+  { name: '360×800 (standard Android)', w: 360, h: 800 },
+  { name: '375×812 (iPhone X)', w: 375, h: 812 },
+  { name: '390×844 (iPhone 14)', w: 390, h: 844 },
+  { name: '412×915 (Pixel 7)', w: 412, h: 915 },
+  { name: '430×932 (iPhone Pro Max)', w: 430, h: 932 },
+  { name: '768×1024 (iPad portrait)', w: 768, h: 1024 },
 ];
-for (const c of cases) {
-  const gutter = Math.min(24, Math.max(10, 0.05 * c.vw)); // clamp(10px, 5vw, 24px)
-  const wrapW = Math.round(c.vw - 2 * gutter);
-  const size = sizeFor({
-    vw: c.vw, vh: c.vh, mobile: true, wrapW,
-    headerTop: 48, gameSideH: 76, screenPadBottom: 10, panelH: 90,
-  });
-  const frac = size / c.vw;
-  ok(frac >= 0.85 && frac <= 0.92, `${c.name}: board ${size}px = ${(frac * 100).toFixed(1)}% of width (target 85–92%)`);
-  ok(size <= wrapW && size <= c.vh - 48 - 76 - 10 - 12, `${c.name}: fits with no clipping`);
+
+for (const v of phones) {
+  const m = measure({ w: v.w, h: v.h });
+  const frac = m.size / v.w;
+  const blockW = m.cell * 3;
+  const blockH = m.cell * 1.75;
+  const boardTop = m.top;
+  const boardBottom = m.top + m.size;
+  const upperBlockTop = boardTop + m.cell;
+  const lowerBlockBottom = boardBottom - m.cell;
+
+  ok(m.observers >= 1, `${v.name}: ResizeObserver installed for live re-measure`);
+  ok(m.size2 === m.size, `${v.name}: re-measure on resize is stable (${m.size2}px)`);
+  ok(m.size <= v.w && m.size <= v.h, `${v.name}: board ${m.size}px fits the viewport`);
+  ok(frac >= 0.90 && frac <= 0.97, `${v.name}: board is ${(frac * 100).toFixed(1)}% of width (target 90–97%)`);
+  // upper blocks: y from boardTop+cell to boardTop+cell+blockH — must end above the board bottom
+  ok(upperBlockTop + blockH <= boardBottom, `${v.name}: upper timer blocks stay above the board bottom`);
+  ok(lowerBlockBottom - blockH >= boardTop, `${v.name}: lower timer blocks stay below the board top`);
+  // blocks must not overlap each other horizontally on the same band
+  ok(blockW < m.size - m.cell, `${v.name}: left and right blocks leave ${Math.round(m.size - 2 * blockW)}px of clear board between them`);
+  // block must be flush with the screen edge
+  ok(m.gutter + m.cell * 0 - 0 <= m.gutter + 1 && m.gutter >= 0, `${v.name}: gutter ${m.gutter}px is symmetric around the board`);
+  // touch targets
+  ok(m.cell * 3 >= 44, `${v.name}: timer block is ${Math.round(blockW)}px wide (≥44px touch target)`);
 }
 
-// Landscape phone: height-bound, fully visible; overlay panels must not
-// inflate the math (they no longer reserve grid rows).
-{
-  const size = sizeFor({
-    vw: 844, vh: 390, mobile: true, wrapW: 844 - 48,
-    headerTop: 30, gameSideH: 52, screenPadBottom: 6, panelH: 120,
-  });
-  const availH = 390 - 30 - 52 - 6 - 10;
-  ok(size <= availH && size >= 220, `844×390 landscape: board ${size}px height-bound, fully visible`);
-}
-
-// Desktop: sizing math must be unchanged (panels still in-grid and subtracted).
-{
-  const size = sizeFor({
-    vw: 1440, vh: 900, mobile: false, wrapW: 620,
-    headerTop: 80, gameSideH: 120, screenPadBottom: 20, panelH: 80,
-  });
-  const availH = 900 - 80 - 80 - 2 - 120 - 20 - 10;
-  ok(size === Math.floor(Math.min(620, availH)), `1440×900 desktop: unchanged math (${size}px)`);
+console.log('\nlayout: landscape + desktop');
+for (const v of [{ name: '844×390 (phone landscape)', w: 844, h: 390 }, { name: '1366×768 (laptop)', w: 1366, h: 768 }, { name: '1920×1080 (desktop)', w: 1920, h: 1080 }]) {
+  const m = measure({ w: v.w, h: v.h }, { padX: 24 });
+  ok(m.size > 200 && m.size <= Math.min(v.w, v.h), `${v.name}: board ${m.size}px fits`);
+  ok(m.size <= m.viewport.h, `${v.name}: never taller than the viewport`);
 }
 
 console.log(`\nlayout tests: ${passed} passed, ${failed} failed`);

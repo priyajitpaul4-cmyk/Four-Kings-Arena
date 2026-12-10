@@ -140,6 +140,49 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
   ok(errors.length === 0, 'zero errors across ALL interactions' + (errors.length ? ' -> ' + errors.join(' | ') : ''));
 
-  console.log(`\nrealtag tests: ${passed} passed, ${failed} failed`);
+  console.log('\nrealtag: PWA + touch/input hygiene');
+{
+  // service worker registration is attempted on http(s), guarded on file://
+  const swSource = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+  ok(/navigator\.serviceWorker\.register/.test(swSource), 'app registers the service worker');
+  ok(/index\.html/.test(fs.readFileSync(path.join(root, 'service-worker.js'), 'utf8')), 'service worker caches the app shell');
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
+  ok(manifest.name && manifest.short_name, 'manifest names the app');
+  ok(manifest.display === 'standalone', 'manifest requests standalone display');
+  ok(manifest.icons.some(i => i.type === 'image/png' && i.sizes === '192x192'), 'manifest ships a 192px PNG icon');
+  ok(manifest.icons.some(i => i.purpose === 'maskable'), 'manifest ships a maskable icon for Android');
+  ok(manifest.theme_color && manifest.background_color, 'manifest declares theme + background colours');
+  const files = manifest.icons.map(i => i.src);
+  ok(files.every(f => fs.existsSync(path.join(root, f))), 'every manifest icon exists on disk');
+
+  // icon PNGs are real PNGs (Android refuses SVG-only icons)
+  const png = fs.readFileSync(path.join(root, 'assets/icons/icon-192.png'));
+  ok(png.slice(1, 4).toString() === 'PNG', '192px launcher icon is a real PNG');
+
+  // no accidental browser chrome claims
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  ok(/viewport-fit=cover/.test(html), 'viewport covers the notch/safe area');
+  ok(/apple-mobile-web-app-capable/.test(html), 'iOS home-screen meta present');
+  ok(/id="install-card"/.test(html), 'install prompt UI present');
+
+  // Capacitor Android project
+  const cap = path.join(root, 'android-pwa');
+  ok(fs.existsSync(path.join(cap, 'app/src/main/AndroidManifest.xml')), 'Android project ships a manifest');
+  ok(fs.existsSync(path.join(cap, 'app/src/main/java/com/fourkingsarena/app/MainActivity.java')), 'Android MainActivity present');
+  ok(fs.existsSync(path.join(cap, 'variables.gradle')), 'Gradle configuration present');
+}
+{
+  // Android shell: edge-to-edge + back handling
+  const java = fs.readFileSync(path.join(root, 'android-pwa/app/src/main/java/com/fourkingsarena/app/MainActivity.java'), 'utf8');
+  ok(/onBackPressed/.test(java) && /canGoBack/.test(java), 'hardware BACK is delegated to web history first');
+  ok(/setDecorFitsSystemWindows\(getWindow\(\), false\)/.test(java), 'Android draws edge-to-edge (safe-area CSS applies)');
+  ok(/setSupportZoom\(false\)/.test(java), 'pinch zoom disabled in the app shell');
+  const styles = fs.readFileSync(path.join(root, 'android-pwa/app/src/main/res/values/styles.xml'), 'utf8');
+  ok(/Theme.SplashScreen/.test(styles), 'branded launch screen theme');
+  const manifestXml = fs.readFileSync(path.join(root, 'android-pwa/app/src/main/AndroidManifest.xml'), 'utf8');
+  ok(/windowSoftInputMode/.test(manifestXml), 'keyboard resizes instead of covering the board');
+}
+
+console.log(`\nrealtag tests: ${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 })();

@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<title>Four Kings Arena — 4-Player Chess</title>
+<meta name="description" content="Four Kings Arena: a four-player chess arena. Play against three computer opponents or face-to-face on one device.">
+<meta name="theme-color" content="#1d2124">
+<meta name="color-scheme" content="dark light">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Four Kings Arena">
+<meta name="application-name" content="Four Kings Arena">
+<meta name="format-detection" content="telephone=no">
+<meta property="og:title" content="Four Kings Arena — 4-Player Chess">
+<meta property="og:description" content="Four players. One board. One champion. A real four-player chess engine, offline-ready and installable.">
+<meta property="og:type" content="website">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="assets/icons/icon-180.png">
+<link rel="mask-icon" href="assets/icons/icon.svg" color="#d9a62e">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/board.css">
+<link rel="stylesheet" href="css/responsive.css">
+<link rel="stylesheet" href="css/game-premium.css">
+<link rel="stylesheet" href="css/screens.css">
+<link rel="stylesheet" href="css/arena-mobile.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ===================== TOP NAV (desktop) ===================== -->
+  <header class="topnav">
+    <div class="brand" data-nav="home">
+      <span class="brand-crown">♛</span>
+      <span class="brand-text">Four Kings <em>Arena</em></span>
+    </div>
+    <nav class="nav-links">
+      <button data-nav="home">Home</button>
+      <button data-nav="setup">Play</button>
+      <button data-nav="puzzles">Puzzles</button>
+      <button data-nav="history">History</button>
+      <button data-nav="stats">Profile</button>
+      <button data-nav="help">Help</button>
+      <button data-nav="settings">Settings</button>
+    </nav>
+  </header>
+
+  <main id="main">
+
+    <!-- ===================== HOME ===================== -->
+    <section class="screen active" id="screen-home">
+      <div class="hero">
+        <p class="hero-eyebrow">Four players. One board. One champion.</p>
+        <h1>Four Kings <em>Arena</em></h1>
+        <p class="hero-sub">4-Player Chess • Play • Compete • Solve</p>
+        <div class="hero-actions">
+          <button class="btn btn-primary" data-start-preset="1v3">Play vs Computers</button>
+          <button class="btn btn-secondary" data-start-preset="4human">4-Player Local</button>
+          <button class="btn btn-secondary" id="resume-btn-home" style="display:none">Resume saved game</button>
+        </div>
+        <button class="link-btn hero-invite-link" id="hero-invite-btn">Invite friends (local room code)</button>
+      </div>
+
+      <div class="home-stats" id="home-stats-cards"></div>
+
+      <div class="home-quick">
+        <button class="quick-card" data-nav="tutorial"><span>🎓</span><b>Learn</b><small>Interactive tutorial</small></button>
+        <button class="quick-card" data-nav="puzzles"><span>🧩</span><b>Puzzles</b><small>15 tactical studies</small></button>
+        <button class="quick-card" data-nav="achievements"><span>🏅</span><b>Achievements</b><small id="quick-ach-count">0 / 12</small></button>
+        <button class="quick-card" data-nav="ranking"><span>🏆</span><b>Ranking</b><small>Arena standings</small></button>
+      </div>
+
+      <div class="install-card" id="install-card">
+        <span class="ic-icon">📲</span>
+        <span class="ic-body">
+          <b>Install Four Kings Arena</b>
+          <small id="install-hint">Play full-screen, offline, straight from your home screen.</small>
+        </span>
+        <button class="btn btn-primary" id="install-btn">Install</button>
+      </div>
+
+      <div class="home-recent">
+        <h2>Recent games</h2>
+        <div id="home-recent-list" class="recent-list"></div>
+      </div>
+    </section>
+
+    <!-- ===================== SETUP ===================== -->
+    <section class="screen" id="screen-setup">
+      <h1 class="screen-title">New Game</h1>
+
+      <div class="setup-card presets-card">
+        <h3>Quick setup</h3>
+        <div class="preset-row">
+          <button class="preset-btn" data-preset="1v3">1 Human + 3 AI</button>
+          <button class="preset-btn" data-preset="2v2">2 Humans + 2 AI</button>
+          <button class="preset-btn" data-preset="3v1">3 Humans + 1 AI</button>
+          <button class="preset-btn" data-preset="4human">4 Humans</button>
+          <button class="preset-btn" data-preset="4ai">4 AI — Watch Mode</button>
+          <button class="preset-btn" data-preset="practice">Practice vs 1 AI</button>
+          <button class="preset-btn" data-preset="custom">Custom</button>
+        </div>
+        <p class="hint" id="mode-summary">1 human seat, 3 computer seats.</p>
+      </div>
+
+      <div class="setup-grid">
+        <div class="setup-card" id="players-card">
+          <h3>Seats &amp; Colours</h3>
+          <div id="player-rows"></div>
+        </div>
+
+        <div class="setup-card" id="ai-difficulty-card">
+          <h3>AI Difficulty</h3>
+          <select id="ai-level-select" class="select"></select>
+          <p class="hint" id="ai-level-desc"></p>
+        </div>
+
+        <div class="setup-card">
+          <h3>Time Control</h3>
+          <select id="time-control-select" class="select"></select>
+          <div class="custom-time" id="custom-time-row" style="display:none">
+            <label>Minutes <input type="number" id="custom-minutes" min="1" max="180" value="10"></label>
+            <label>Increment (s) <input type="number" id="custom-increment" min="0" max="60" value="0"></label>
+          </div>
+        </div>
+
+        <div class="setup-card">
+          <h3>Board Theme</h3>
+          <select id="board-theme-select" class="select">
+            <option value="arena">Arena (white)</option>
+            <option value="classic">Classic Wooden</option>
+            <option value="tournament">Tournament Green</option>
+            <option value="wood">Rich Brown</option>
+            <option value="midnight">Midnight</option>
+            <option value="emerald">Emerald</option>
+            <option value="royal">Royal Purple</option>
+            <option value="golden">Golden</option>
+            <option value="ocean">Ocean</option>
+          </select>
+        </div>
+
+        <div class="setup-card">
+          <h3>Piece Style</h3>
+          <select id="piece-style-select" class="select">
+            <option value="staunton">Staunton</option>
+            <option value="royal">Royal</option>
+            <option value="crystal">Crystal</option>
+            <option value="medieval">Medieval</option>
+            <option value="future">Future</option>
+            <option value="cartoon">Cartoon</option>
+            <option value="minimal">Minimal (glyph)</option>
+          </select>
+          <p class="hint">Six hand-drawn SVG sets plus the minimal glyph skin.</p>
+        </div>
+
+        <div class="setup-card">
+          <h3>House Rules</h3>
+          <label class="toggle-row"><input type="checkbox" id="opt-castling" checked> Castling (both wings)</label>
+          <label class="toggle-row"><input type="checkbox" id="opt-enpassant" checked> En passant</label>
+          <label class="toggle-row"><input type="checkbox" id="opt-autoqueen" checked> Auto-queen on promotion</label>
+          <p class="hint">These four-player house rules are documented in Help → Rules.</p>
+        </div>
+
+        <div class="setup-card">
+          <h3>Preferences</h3>
+          <label class="toggle-row"><input type="checkbox" id="opt-sound" checked> Sound</label>
+          <label class="toggle-row"><input type="checkbox" id="opt-animations" checked> Animations</label>
+          <label class="toggle-row"><input type="checkbox" id="opt-legal" checked> Show legal moves</label>
+        </div>
+      </div>
+
+      <button class="btn btn-primary btn-block" id="start-game-btn">Start Game</button>
+    </section>
+
+    <!-- ===================== GAME ===================== -->
+    <section class="screen" id="screen-game">
+      <header class="game-header" aria-label="Game header">
+        <button class="game-header-btn" data-nav="home" aria-label="Back to home">‹</button>
+        <div class="game-title"><span>♛</span> FOUR KINGS <em>ARENA</em></div>
+        <button class="game-header-btn" id="ctrl-more" aria-label="More game controls" aria-expanded="false">⋯</button>
+      </header>
+      <div class="arena" id="arena" aria-label="Four-player chess arena">
+        <div class="panel" id="panel-yellow"></div>
+        <div class="panel" id="panel-blue"></div>
+        <div class="board-wrap" id="board-wrap">
+          <div id="board" class="fka-board"></div>
+        </div>
+        <div class="panel" id="panel-green"></div>
+        <div class="panel" id="panel-red"></div>
+      </div>
+
+      <div class="game-side">
+        <div class="controls-bar" id="controls-bar" aria-label="Game controls">
+          <button class="ctrl-btn primary-control" id="ctrl-new" aria-label="Restart game"><span class="ctrl-icon">↻</span><span>Restart</span></button>
+          <button class="ctrl-btn primary-control" id="ctrl-flip" aria-label="Rotate pieces and board"><span class="ctrl-icon">♜</span><span>Rotate</span></button>
+          <button class="ctrl-btn primary-control" id="ctrl-undo" aria-label="Undo last move"><span class="ctrl-icon">↶</span><span>Undo</span></button>
+          <button class="ctrl-btn primary-control" id="ctrl-redo" aria-label="Redo move"><span class="ctrl-icon">↷</span><span>Redo</span></button>
+          <button class="ctrl-btn primary-control" id="ctrl-hint" aria-label="Show a possible move"><span class="ctrl-icon">💡</span><span>Hint</span></button>
+          <button class="ctrl-btn primary-control mobile-only-ctrl" id="ctrl-more-bar" aria-label="More game controls" aria-expanded="false"><span class="ctrl-icon">⋯</span><span>More</span></button>
+          <div class="secondary-controls" id="secondary-controls" aria-label="More game controls">
+            <button class="ctrl-btn" id="ctrl-pause">Pause</button>
+            <button class="ctrl-btn" id="ctrl-sound" aria-label="Toggle sound">🔊</button>
+            <button class="ctrl-btn danger" id="ctrl-resign">Resign</button>
+            <button class="ctrl-btn" id="ctrl-draw">Draw</button>
+            <button class="ctrl-btn" id="ctrl-invite">Invite</button>
+          </div>
+        </div>
+
+        <div class="history-panel" id="history-panel">
+          <h3 id="history-toggle">Move history <span class="drawer-caret">▾</span></h3>
+          <div id="move-history" class="move-list"></div>
+        </div>
+      </div>
+
+      <div class="modal-overlay" id="result-overlay" style="display:none">
+        <div class="modal result-modal">
+          <div class="result-icon" id="result-icon">🏆</div>
+          <h2 id="result-title">Game Over</h2>
+          <p id="result-detail"></p>
+          <div class="result-stats" id="result-stats"></div>
+          <div class="modal-actions">
+            <button class="btn btn-secondary" data-nav="home">Home</button>
+            <button class="btn btn-primary" id="result-rematch">New Game</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-overlay" id="pause-overlay" style="display:none">
+        <div class="modal">
+          <h2>Paused</h2>
+          <p>Clocks are stopped.</p>
+          <div class="modal-actions">
+            <button class="btn btn-secondary" data-nav="home">Quit to Home</button>
+            <button class="btn btn-primary" id="resume-btn">Resume</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-overlay" id="draw-overlay" style="display:none">
+        <div class="modal">
+          <h2 id="draw-title">Draw offer</h2>
+          <p id="draw-text">Offer a draw to the other players?</p>
+          <div class="modal-actions">
+            <button class="btn btn-secondary" id="draw-decline">Decline</button>
+            <button class="btn btn-primary" id="draw-accept">Accept</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== MORE CONTROLS SHEET (phones) =====================
+         The real .secondary-controls and .history-panel nodes are MOVED here
+         by js/app.js on compact layouts (and moved back on desktop), so a
+         single instance of each control exists at all times — no duplicated
+         IDs, no duplicated handlers. -->
+    <div id="ctrl-sheet" role="dialog" aria-modal="true" aria-label="More game controls" aria-hidden="true">
+      <div class="sheet-panel">
+        <div class="sheet-grab" aria-hidden="true"></div>
+        <p class="sheet-title">Game controls</p>
+        <div class="sheet-grid" id="ctrl-sheet-grid"></div>
+        <div id="ctrl-sheet-history-slot"></div>
+        <button class="btn btn-secondary btn-block" id="ctrl-sheet-close" style="margin-top:10px">Done</button>
+      </div>
+    </div>
+
+    <!-- ===================== HISTORY ===================== -->
+    <section class="screen" id="screen-history">
+      <h1 class="screen-title">Game History</h1>
+      <div id="history-list" class="history-list"></div>
+    </section>
+
+    <!-- ===================== STATS / PROFILE ===================== -->
+    <section class="screen" id="screen-stats">
+      <h1 class="screen-title">Profile &amp; Statistics</h1>
+      <div class="profile-card">
+        <div class="profile-avatar" id="profile-avatar">♟</div>
+        <div>
+          <input type="text" id="profile-name" class="name-input" value="Player">
+          <p class="rating-line"><span id="profile-rating">1000</span> rating · <span id="profile-category">Amateur</span></p>
+          <p class="fine-print">In-app rating only — not an official FIDE rating.</p>
+        </div>
+      </div>
+      <div class="stats-grid" id="stats-grid"></div>
+      <div class="chart-card">
+        <h3>Results breakdown</h3>
+        <svg id="stats-chart" viewBox="0 0 300 120" class="stats-chart"></svg>
+      </div>
+    </section>
+
+    <!-- ===================== HELP / RULES ===================== -->
+    <section class="screen" id="screen-help">
+      <h1 class="screen-title">Help &amp; Rules</h1>
+      <div class="help-tabs">
+        <button class="help-tab active" data-helptab="rules">4-Player Rules</button>
+        <button class="help-tab" data-helptab="controls">Controls</button>
+        <button class="help-tab" data-helptab="faq">FAQ</button>
+      </div>
+      <div class="help-pane active" id="helptab-rules">
+        <div class="rules-doc">
+          <h3>The board</h3>
+          <p>Four Kings Arena is played on a 14×14 grid with the four 3×3 corners removed — <b>160 playable squares</b> in a cross. Four armies start on the four arms: <b class="c-yellow">Yellow</b> (top), <b class="c-blue">Blue</b> (left), <b class="c-green">Green</b> (right) and <b class="c-red">Red</b> (bottom), 16 pieces each, facing the centre.</p>
+          <h3>Turn order</h3>
+          <p>Play proceeds clockwise: <b class="c-red">Red</b> → <b class="c-blue">Blue</b> → <b class="c-yellow">Yellow</b> → <b class="c-green">Green</b>. Every player moves independently — there are no teams unless you set up a 2v2 seating and agree to team rules.</p>
+          <h3>Check, checkmate &amp; elimination</h3>
+          <p>Only <b>active</b> enemies give check. A player who is <b>checkmated</b> — or <b>stalemated</b> (no legal move while not in check) — is <b>eliminated on the spot</b>: their king is removed and the remaining pieces stay as grey, inert blockers that can still be captured. A player who <b>resigns</b> or <b>runs out of time</b> leaves the game entirely (pieces are removed). A bare king with no legal moves also loses. The <b>last player standing wins</b>. If you somehow capture a king (a safety net for illegal states), that army is eliminated too.</p>
+          <h3>Promotion (pinwheel)</h3>
+          <p>Each army promotes on the rank farthest from its start, walking around the board like a pinwheel: Red promotes on row 6, Blue on column 7, Yellow on row 7, Green on column 6. Pawns promote to Queen, Rook, Bishop or Knight — by default auto-queened (a house-rule toggle lets you choose each time).</p>
+          <h3>Castling (house rule, ON by default)</h3>
+          <p>Each player may castle with any of their unmoved rooks: the king moves two squares toward the rook, the rook hops over. The king may not castle out of, through, or into check from an active enemy. Both wings are allowed. Can be disabled at New Game setup.</p>
+          <h3>En passant (house rule, ON by default)</h3>
+          <p>After a pawn's double step, an enemy pawn on the adjacent file may capture it as if it had moved one square — but only before the double-stepping pawn's next turn (the right expires when its owner is next to move, matching the "one full round" family of 4-player rules). Can be disabled at New Game setup.</p>
+          <h3>Draws</h3>
+          <p>Games are drawn by <b>agreement</b>, by <b>threefold repetition</b> (same position, same player to move, same rights), by the <b>quiet-move rule</b> (50 full moves without a capture or pawn move — tracked per active army in a 4-player game), or by <b>insufficient material</b>.</p>
+          <h3>Scoring</h3>
+          <p>This build is pure last-player-standing: no points for material or checks (unlike chess.com's FFA scoring). Your in-app rating changes with results.</p>
+        </div>
+      </div>
+      <div class="help-pane" id="helptab-controls">
+        <div class="rules-doc">
+          <h3>Mouse / touch</h3>
+          <p>Tap a piece to select it — legal destinations are dotted (capture targets ringed). Tap a destination to move. Pawns reaching their promotion row open a chooser (or auto-queen if enabled).</p>
+          <h3>Keyboard</h3>
+          <p>Click the board (or press Enter) to start the keyboard cursor, then <b>arrow keys</b> to move it, <b>Enter/Space</b> to select or move, <b>Esc</b> to cancel. Game shortcuts: <b>U</b> undo · <b>Shift+U</b> redo · <b>H</b> hint · <b>P</b> pause · <b>R</b> rotate board · <b>M</b> mute.</p>
+          <h3>Board rotation</h3>
+          <p>“Pieces” cycles which army sits nearest you; the four player panels always follow the board so they can never disagree about seating.</p>
+        </div>
+      </div>
+      <div class="help-pane" id="helptab-faq">
+        <div class="rules-doc">
+          <h3>Is this the same as chess.com 4PC?</h3>
+          <p>Very close: same board, seating, turn order, pinwheel promotion and dead-army handling. Differences: chess.com removes dead kings and greys the army (we do too), but chess.com FFA scores points and uses rating-based match rules — we use pure last-player-standing and local ratings. Castling and en passant here are optional house rules documented above.</p>
+          <h3>Can I play online?</h3>
+          <p>Not yet — there is no game server in this build. The Invite button gives you a local room code as a placeholder. Everything else works fully offline.</p>
+          <h3>Where are my settings kept?</h3>
+          <p>In your browser's local storage — profiles, stats, history, saved games and settings never leave your device.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== TUTORIAL ===================== -->
+    <section class="screen" id="screen-tutorial">
+      <h1 class="screen-title">Tutorial</h1>
+      <p class="screen-sub">Ten guided steps through the four-player game. Each step is played on a live board against the engine's rules.</p>
+      <div class="tutorial-list" id="tutorial-list"></div>
+    </section>
+
+    <!-- ===================== PUZZLES ===================== -->
+    <section class="screen" id="screen-puzzles">
+      <h1 class="screen-title">Puzzles &amp; Training</h1>
+      <div class="daily-card" id="daily-card">
+        <h3>📅 Daily challenge</h3>
+        <p id="daily-desc">A new tactical study every day.</p>
+        <button class="btn btn-primary" id="daily-btn">Play today's puzzle</button>
+      </div>
+      <h2 class="section-heading">Tactical studies</h2>
+      <div class="puzzle-grid" id="puzzle-grid"></div>
+    </section>
+
+    <!-- ===================== ACHIEVEMENTS ===================== -->
+    <section class="screen" id="screen-achievements">
+      <h1 class="screen-title">Achievements</h1>
+      <p class="screen-sub" id="ach-summary"></p>
+      <div class="ach-grid" id="ach-grid"></div>
+    </section>
+
+    <!-- ===================== RANKING ===================== -->
+    <section class="screen" id="screen-ranking">
+      <h1 class="screen-title">Arena Ranking</h1>
+      <p class="screen-sub">Local standings — your rating plus the four arena champions.</p>
+      <div class="rank-list" id="rank-list"></div>
+    </section>
+
+    <!-- ===================== SETTINGS ===================== -->
+    <section class="screen" id="screen-settings">
+      <h1 class="screen-title">Settings</h1>
+      <div class="settings-list">
+        <div class="settings-row">
+          <span>Theme</span>
+          <select id="set-theme" class="select"><option value="dark">Dark</option><option value="light">Light</option></select>
+        </div>
+        <div class="settings-row">
+          <span>Board theme</span>
+          <select id="set-board-theme" class="select">
+            <option value="arena">Arena (white)</option>
+            <option value="classic">Classic Wooden</option>
+            <option value="tournament">Tournament Green</option>
+            <option value="wood">Rich Brown</option>
+            <option value="midnight">Midnight</option>
+            <option value="emerald">Emerald</option>
+            <option value="royal">Royal Purple</option>
+            <option value="golden">Golden</option>
+            <option value="ocean">Ocean</option>
+          </select>
+        </div>
+        <div class="settings-row">
+          <span>Piece style</span>
+          <select id="set-piece-style" class="select">
+            <option value="staunton">Staunton</option>
+            <option value="royal">Royal</option>
+            <option value="crystal">Crystal</option>
+            <option value="medieval">Medieval</option>
+            <option value="future">Future</option>
+            <option value="cartoon">Cartoon</option>
+            <option value="minimal">Minimal (glyph)</option>
+          </select>
+        </div>
+        <div class="settings-row"><span>Sound</span><label class="switch"><input type="checkbox" id="set-sound"><span></span></label></div>
+        <div class="settings-row">
+          <span>Master volume</span>
+          <input type="range" id="set-vol-master" min="0" max="100" value="80" class="volume-slider">
+        </div>
+        <div class="settings-row">
+          <span>Music</span>
+          <label class="switch"><input type="checkbox" id="set-music"><span></span></label>
+        </div>
+        <div class="settings-row">
+          <span>Music volume</span>
+          <input type="range" id="set-vol-music" min="0" max="100" value="55" class="volume-slider">
+        </div>
+        <div class="settings-row">
+          <span>Effects volume</span>
+          <input type="range" id="set-vol-sfx" min="0" max="100" value="85" class="volume-slider">
+        </div>
+        <div class="settings-row"><span>Animations</span><label class="switch"><input type="checkbox" id="set-animations"><span></span></label></div>
+        <div class="settings-row"><span>3D board tilt</span><label class="switch"><input type="checkbox" id="set-tilt"><span></span></label></div>
+        <div class="settings-row"><span>Show legal moves</span><label class="switch"><input type="checkbox" id="set-legal"><span></span></label></div>
+        <div class="settings-row"><span>Show coordinates</span><label class="switch"><input type="checkbox" id="set-coords"><span></span></label></div>
+        <div class="settings-row"><span>Move confirmation</span><label class="switch"><input type="checkbox" id="set-confirm"><span></span></label></div>
+        <div class="settings-row">
+          <span>Low-time warning</span>
+          <select id="set-warning" class="select">
+            <option value="10">10s</option><option value="20">20s</option><option value="30">30s</option>
+          </select>
+        </div>
+        <div class="settings-row"><span>Hints allowed per game</span><label class="switch"><input type="checkbox" id="set-hints"><span></span></label></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ===================== BOTTOM NAV (mobile) ===================== -->
+  <nav class="bottomnav">
+    <button data-nav="home"><span class="ic">♛</span>Home</button>
+    <button data-nav="setup"><span class="ic">▶</span>Play</button>
+    <button data-nav="puzzles"><span class="ic">🧩</span>Puzzles</button>
+    <button data-nav="stats"><span class="ic">◆</span>Profile</button>
+    <button data-nav="settings"><span class="ic">⚙</span>Settings</button>
+  </nav>
+
+  <!-- ===================== INVITE MODAL (room-code UI, no backend) ===================== -->
+  <div class="modal-overlay" id="invite-overlay" style="display:none">
+    <div class="modal">
+      <h2>Invite Friends</h2>
+      <p class="hint">This generates a local room code you can share. There is no online server behind it yet — everyone still needs to be at this device for 4-Player Local, or you can use it as a placeholder while online multiplayer is built.</p>
+      <div class="room-code" id="room-code">FK-0000</div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="invite-copy">Copy Code</button>
+        <button class="btn btn-primary" id="invite-share">Share</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="js/storage.js"></script>
+<script src="js/chess-engine.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/pieces.js"></script>
+<script src="js/timer.js"></script>
+<script src="js/board.js"></script>
+<script src="js/arena.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/training.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

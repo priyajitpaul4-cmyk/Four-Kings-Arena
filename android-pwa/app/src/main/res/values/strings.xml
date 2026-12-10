@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Four Kings Arena</string>
+    <string name="title_activity_main">Four Kings Arena</string>
+    <string name="package_name">com.fourkingsarena.app</string>
+    <string name="custom_url_scheme">com.fourkingsarena.app</string>
+</resources>

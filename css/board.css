@@ -40,6 +40,9 @@
 }
 
 /* --- Board themes: light/dark square colours --- */
+.fka-board.theme-arena .shade-light { background: #ffffff; }
+.fka-board.theme-arena .shade-dark  { background: #d2d7dd; }
+
 .fka-board.theme-classic .shade-light { background: #ebe3cf; }
 .fka-board.theme-classic .shade-dark  { background: #9d8461; }
 
