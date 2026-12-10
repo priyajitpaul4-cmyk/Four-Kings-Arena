@@ -3,7 +3,7 @@
 A complete, playable **four-player chess** game for the browser — vanilla HTML/CSS/ES6 JavaScript, no build step, no framework, works offline (PWA). Four armies (Yellow, Blue, Green, Red) fight on one cross-shaped board until a single player is left standing.
 
 <p align="center">
-  <a href="https://priyajitpaul4-cmyk.github.io/Four-Kings-Arena/">
+  <a href="https://deploy-preview-5--four-king-arena-chess.netlify.app/ ">
     <img src="https://img.shields.io/badge/♟_PLAY_NOW-FOUR_KINGS_ARENA-D4AF37?style=for-the-badge&logoColor=white" alt="Play Four Kings Arena"/>
   </a>
 </p>
