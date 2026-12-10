@@ -8,9 +8,16 @@ A complete, playable **four-player chess** game for the browser — vanilla HTML
   </a>
 </p>
 
+<p align="center">
+  <a href="https://priyajitpaul4-cmyk.github.io/Four-Kings-Arena/">
+    <img src="https://img.shields.io/badge/📱_INSTALL_APP-2EAD62?style=for-the-badge" alt="Install App">
+  </a>
+</p>
+
 ![board](assets/icons/icon.svg)
 
 ---
+
 
 ## The rules of Four Kings Arena
 
