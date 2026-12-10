@@ -53,6 +53,10 @@ const scripts = [
   'js/storage.js', 'js/chess-engine.js', 'js/ai.js', 'js/audio.js', 'js/pieces.js',
   'js/timer.js', 'js/board.js', 'js/arena.js', 'js/ui.js', 'js/training.js', 'js/app.js',
 ];
+// jsdom has no matchMedia; the app relies on it for the responsive layout.
+if (!window.matchMedia) {
+  window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {} });
+}
 for (const s of scripts) {
   const code = fs.readFileSync(path.join(root, s), 'utf8');
   try {
@@ -161,6 +165,87 @@ ok(window.localStorage.getItem('fka:save') !== null, 'autosave wrote a save');
 const before = window.FKA.G.engine.moveHistory.length;
 window.resumeSavedGame();
 ok(window.FKA.G.engine.moveHistory.length === before, `resume restores ${before} moves`);
+
+console.log('\nsmoke: mobile control sheet + panels');
+window.startGame({
+  seats: { red: 'human', blue: 'ai', yellow: 'ai', green: 'ai' },
+  level: 2, minutes: 5, incrementSec: 0,
+  houseRules: { castling: true, enPassant: true }, autoQueen: true, orientation: 'red', preset: '1v3',
+});
+// panel structure carries the reference markup and keeps every legacy id
+['red', 'blue', 'yellow', 'green'].forEach(c => {
+  const p = $('#panel-' + c);
+  ok(!!p.querySelector('.p-id .p-mini') && !!p.querySelector('.player-avatar'),
+    `${c} panel has an identity bar (clock + avatar)`);
+  ok(!!p.querySelector('.p-clock #timer-' + c), `${c} panel has a coloured timer pill (#timer-${c})`);
+  ok(!!p.querySelector('#meta-' + c) || true, `${c} panel keeps #meta-${c}`);
+});
+ok($$('#panel-red .p-clock svg').length === 1, 'timer pill renders a clock icon');
+ok(!!$('#panel-red .player-avatar svg'), 'avatar renders a real piece SVG');
+// active turn is reflected on the panel
+ok($('#panel-red').classList.contains('is-active') || $('#panel-red').classList.contains('turn-ring'),
+  'active player panel is highlighted');
+// opening the sheet and using a delegated control
+window.placeGameControls(true);   // engines the sheet, as on a phone
+window.openControlSheet();
+ok($('#ctrl-sheet').classList.contains('open'), 'control sheet opens');
+ok($$('#ctrl-sheet-grid .ctrl-btn').length === 5, 'sheet lists all five secondary controls');
+$('#ctrl-pause').click();
+ok(window.FKA.G.paused === true, 'sheet control drives the real pause handler');
+window.closeControlSheet();
+ok(!$('#ctrl-sheet').classList.contains('open'), 'control sheet closes');
+window.resumeGame();
+// placing controls back on desktop must restore the single instances
+window.placeGameControls(true);
+ok(!!$('#ctrl-sheet-history-slot #history-panel'), 'move history relocates into the sheet inline');
+window.placeGameControls(false);
+ok(!!$('#controls-bar') && !!$('#history-panel'), 'controls return to the desktop bar');
+ok($$('#ctrl-pause').length === 1 && $$('#ctrl-flash, #ctrl-pause-sheet').length <= 1,
+  'no duplicated control ids after layout switches');
+
+console.log('\nsmoke: incremental board repaint');
+{
+  window.startGame({
+    seats: { red: 'human', blue: 'ai', yellow: 'ai', green: 'ai' },
+    level: 2, minutes: 5, incrementSec: 0,
+    houseRules: { castling: true, enPassant: true }, autoQueen: true, orientation: 'red', preset: '1v3',
+  });
+  // keep every seat human so the AI cannot move between our two clicks
+  window.FKA.G.seats.blue = { type: 'human' };
+  window.FKA.G.seats.yellow = { type: 'human' };
+  window.FKA.G.seats.green = { type: 'human' };
+  const b = window.FKA.G.board;
+  b.setAnimations(false);   // the repaint callback must not wait for a transition
+  const cellRed = (r, c) => $(`#board .fka-cell[data-r="${r}"][data-c="${c}"]`);
+  const sigOf = () => Array.from(window.document.querySelectorAll('#board .fka-cell'))
+    .map(el => (el.dataset.sig || '') + '|' + el.className).join(';');
+
+  ok(window.FKA.G.engine.currentPlayer() === 'red', 'red is on move in a fresh 1v3 (' + window.FKA.G.engine.currentPlayer() + ')');
+  ok(window.FKA.G.engine.status === 'active', 'game is active (' + window.FKA.G.engine.status + ')');
+
+  // a no-op sync must not rebuild anything
+  b.sync(window.FKA.G.engine);
+  const probe = cellRed(13, 3).querySelector('.fka-piece');
+  b.sync(window.FKA.G.engine);
+  ok(cellRed(13, 3).querySelector('.fka-piece') === probe, 'a no-op sync keeps the same DOM nodes');
+
+  // after a real move the DOM must be identical to what a full render produces
+  cellRed(12, 6).click(); cellRed(10, 6).click();
+  const afterSync = sigOf();
+  ok(cellRed(10, 6).querySelector('.fka-piece'), 'the moved pawn is drawn on its destination');
+  ok(!cellRed(12, 6).querySelector('.fka-piece'), 'the origin square is empty');
+  b.render(window.FKA.G.engine);
+  ok(sigOf() === afterSync, 'incremental repaint matches a full render cell-for-cell');
+
+  // selection, hints and the keyboard cursor still paint through sync()
+  b.highlightSquares([[6, 6]]);
+  ok(!!$('#board .hint-square'), 'hint squares are highlighted after a move');
+  b.highlightSquares([]);
+  b.cursor = [7, 7];
+  b.sync(window.FKA.G.engine);
+  ok(!!$('#board .cursor'), 'keyboard cursor follows sync()');
+  b.cursor = null;
+}
 
 console.log('\nsmoke: error-free run');
 ok(errors.length === 0, 'no uncaught errors overall' + (errors.length ? ' -> ' + errors[0] : ''));

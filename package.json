@@ -1,0 +1,18 @@
+{
+  "name": "four-kings-arena",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Four Kings Arena — mobile-first four-player chess (web + PWA + Capacitor Android)",
+  "scripts": {
+    "serve": "python3 -m http.server 8080",
+    "test": "node tests/engine.test.js && node tests/ai.test.js && node tests/puzzles.test.js && node tests/layout.test.js && node tests/smoke.test.js && node tests/realtag.test.js",
+    "icons": "python3 scripts/make_icons.py",
+    "android:assets": "python3 scripts/make_android_assets.py",
+    "android:sync": "python3 scripts/sync_android.py",
+    "android:open": "cd android-pwa && ./gradlew --version >/dev/null 2>&1; echo 'Open android-pwa/ in Android Studio'",
+    "android:apk": "npm run android:sync && cd android-pwa && ./gradlew assembleDebug"
+  },
+  "devDependencies": {
+    "jsdom": "^24.0.0"
+  }
+}

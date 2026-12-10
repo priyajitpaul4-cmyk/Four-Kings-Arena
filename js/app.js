@@ -107,7 +107,14 @@ function init() {
   renderAchievementsScreen();
   renderRankingScreen();
   refreshResumeButton();
+  bindInstallPrompt();
+  bindBackNavigation();
 }
+
+if (isStandalone()) {
+  document.documentElement.classList.add('fka-standalone');
+}
+registerServiceWorker();
 
 // ---------------------------------------------------------------------------
 // navigation
@@ -408,7 +415,8 @@ function commitMove(move, promotion) {
 
   // animation then redraw
   if (G.board) {
-    G.board.animateMove(rec.from, rec.to, () => G.board.render(engine));
+    // incremental repaint: a move normally touches a handful of cells
+    G.board.animateMove(rec.from, rec.to, () => G.board.sync(engine));
     G.board.setActivePlayer(engine.status === 'active' ? engine.currentPlayer() : null);
   }
 
@@ -805,18 +813,67 @@ function recordGameResult(result) {
 // ---------------------------------------------------------------------------
 // panels + side UI
 // ---------------------------------------------------------------------------
+/* Clock icon used inside each player's coloured timer pill (reference design). */
+const CLOCK_ICON_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" ' +
+  'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<circle cx="12" cy="12" r="9"></circle><path d="M12 7.4V12l3.1 1.9"></path></svg>';
+
+/* Avatar artwork: the army's king, drawn with the SAME parametric SVG set as
+   the live pieces (so it always matches the board) and falling back to a
+   clean glyph if the piece module is unavailable. */
+function panelAvatarSVG(color) {
+  try {
+    // PLAYER_HEX is declared in board.js (loaded before app.js) and exported
+    // onto window there; read it defensively so a load-order change can never
+    // take the whole panel build down.
+    const hex = (typeof PLAYER_HEX === 'object' && PLAYER_HEX)
+      ? PLAYER_HEX
+      : (typeof window !== 'undefined' && window.PLAYER_HEX) || null;
+    if (typeof pieceSVG === 'function' && hex && hex[color]) {
+      return pieceSVG('K', hex[color], { skin: settings.pieceStyle || 'staunton' });
+    }
+  } catch (e) { /* fall through to the glyph */ }
+  return '<span class="cap-glyph" aria-hidden="true">♚</span>';
+}
+
+/**
+ * Build (or rebuild) the four player panels.
+ *
+ * Markup mirrors the reference screenshot: a dark identity bar (colour dot ·
+ * compact clock · avatar chip) above a saturated, player-coloured timer pill
+ * with a white clock icon and a large white countdown.
+ *
+ * IDs that other modules and the test-suite rely on are preserved verbatim:
+ *   #timer-<colour>, #meta-<colour>, #panel-<colour> (+ onclick rotate).
+ */
 function buildPanels() {
   CHESS_CONST.PLAYERS.forEach(color => {
     const el = document.getElementById('panel-' + color);
     if (!el) return;
     const seat = G.seats[color];
     const gone = !G.engine.isActive(color);
-    el.className = 'panel ' + (gone ? 'eliminated ' : '');
+    const turn = G.engine.status === 'active' && G.engine.currentPlayer() === color;
+    const timeText = G.clocks ? ChessClocks.format(G.clocks.msLeft(color)) : '--:--';
+    el.className = 'panel p-' + color + (gone ? ' eliminated' : '') +
+      (turn ? ' is-active turn-ring' : '');
+    el.setAttribute('aria-label', `${PLAYER_LABEL[color]} player timer`);
     el.innerHTML = `
-      <div class="p-crown">${PLAYER_CROWN[color]}</div>
+      <div class="p-id">
+        <span class="p-lead">
+          <span class="p-dot c-${color}" aria-hidden="true"></span>
+          <span class="p-mini" aria-hidden="true">${timeText}</span>
+        </span>
+        <span class="player-avatar" aria-hidden="true">${panelAvatarSVG(color)}</span>
+      </div>
       <div class="p-name">${seat ? seat.name : '—'} <small class="c-${color}">${PLAYER_LABEL[color]}</small></div>
-      <div class="p-timer" id="timer-${color}">${G.clocks ? ChessClocks.format(G.clocks.msLeft(color)) : '--:--'}</div>
+      <div class="p-clock" id="clock-${color}">
+        <span class="p-clock-ico" aria-hidden="true">${CLOCK_ICON_SVG}</span>
+        <span class="p-timer" id="timer-${color}">${timeText}</span>
+      </div>
       <div class="p-meta" id="meta-${color}"></div>`;
+    // Tapping any timer rotates the board so that army faces you — the same
+    // behaviour the panels have always had on desktop.
     el.onclick = () => {
       if (G.orientation !== color) {
         G.orientation = color;
@@ -827,14 +884,25 @@ function buildPanels() {
     };
   });
   applyPanelOrientation(G.orientation);
-  ArenaFit.recalc();
+  // The panels are sized from measured board geometry — recalculate after
+  // the new markup has been laid out, not before.
+  requestAnimationFrame(() => ArenaFit.recalc());
 }
 
 function updateTimerUI(player, ms) {
+  const text = ChessClocks.format(ms);
   const el = document.getElementById('timer-' + player);
-  if (el) el.textContent = ChessClocks.format(ms);
+  if (el) el.textContent = text;
+  const mini = document.querySelector('#panel-' + player + ' .p-mini');
+  if (mini) mini.textContent = text;
   const panel = document.getElementById('panel-' + player);
-  if (panel) panel.classList.toggle('low-time', ms < (settings.timerWarningSec || 20) * 1000);
+  if (panel) {
+    const warn = (settings.timerWarningSec || 20) * 1000;
+    panel.classList.toggle('low-time', ms < warn && ms > 10000);
+    panel.classList.toggle('critical-time', ms <= 10000);
+    const clock = document.getElementById('clock-' + player);
+    if (clock) clock.classList.toggle('critical-time', ms <= 10000);
+  }
 }
 
 function updatePanels() {
@@ -844,14 +912,18 @@ function updatePanels() {
     const gone = !G.engine.isActive(color);
     panel.classList.toggle('eliminated', gone);
     const turn = G.engine.status === 'active' && G.engine.currentPlayer() === color;
+    panel.classList.toggle('is-active', turn);
     panel.classList.toggle('turn-ring', turn);
     const meta = document.getElementById('meta-' + color);
     if (meta) {
       const capturedBy = G.engine.capturedPieces[color] || [];
       meta.textContent = gone ? 'out of the game' : `captured ${capturedBy.length}`;
     }
+    const text = G.clocks ? ChessClocks.format(G.clocks.msLeft(color)) : '--:--';
     const timer = document.getElementById('timer-' + color);
-    if (timer && G.clocks) timer.textContent = ChessClocks.format(G.clocks.msLeft(color));
+    if (timer) timer.textContent = text;
+    const mini = panel.querySelector('.p-mini');
+    if (mini) mini.textContent = text;
   });
 }
 
@@ -943,6 +1015,148 @@ function bindGameControls() {
       $('#history-panel').classList.toggle('open');
     });
   }
+  bindControlSheet();
+}
+
+// ---------------------------------------------------------------------------
+// responsive controls
+// ---------------------------------------------------------------------------
+/**
+ * On phones the game needs ~5 primary buttons and everything else has to live
+ * in a sheet. The REAL control nodes (#ctrl-pause, #ctrl-sound, #ctrl-resign,
+ * #ctrl-draw, #ctrl-invite) and the REAL #history-panel are MOVED between the
+ * desktop bar and the mobile sheet instead of being duplicated, so every ID,
+ * selector and event handler keeps working and nothing is bound twice.
+ */
+let controlsInSheet = null;
+let controlsHome = null;   // where each node belongs on the desktop layout
+
+function rememberControlHomes() {
+  if (controlsHome) return;
+  const secondary = $('#secondary-controls');
+  const historyPanel = $('#history-panel');
+  if (!secondary || !historyPanel) return;
+  controlsHome = {
+    secondaryParent: secondary.parentNode,
+    secondaryNext: secondary.nextSibling,
+    historyParent: historyPanel.parentNode,
+    historyNext: historyPanel.nextSibling,
+  };
+}
+
+function placeGameControls(compact) {
+  const sheetGrid = $('#ctrl-sheet-grid');
+  const historySlot = $('#ctrl-sheet-history-slot');
+  const secondary = $('#secondary-controls');
+  const historyPanel = $('#history-panel');
+  if (!sheetGrid || !secondary || !historyPanel) return;
+  rememberControlHomes();
+  if (!controlsHome) return;
+  if (controlsInSheet === compact) return;
+  controlsInSheet = compact;
+
+  const META = {
+    'ctrl-pause':  { icon: '⏸', label: 'Pause' },
+    'ctrl-sound':  { icon: settings.sound ? '🔊' : '🔇', label: 'Sound' },
+    'ctrl-resign': { icon: '🏳', label: 'Resign' },
+    'ctrl-draw':   { icon: '🤝', label: 'Draw' },
+    'ctrl-invite': { icon: '✉', label: 'Invite' },
+  };
+
+  if (compact) {
+    sheetGrid.innerHTML = '';
+    secondary.querySelectorAll('.ctrl-btn').forEach(btn => {
+      const meta = META[btn.id] || { icon: '•', label: btn.textContent.trim() };
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'ctrl-btn' + (btn.classList.contains('danger') ? ' danger' : '');
+      chip.id = btn.id + '-sheet';
+      chip.setAttribute('aria-label', meta.label);
+      chip.innerHTML = `<span class="sheet-ico">${meta.icon}</span><span>${meta.label}</span>`;
+      // Delegate to the real control — a single source of truth for behaviour.
+      chip.addEventListener('click', () => {
+        btn.click();
+        if (btn.id === 'ctrl-sound') {
+          const ico = chip.querySelector('.sheet-ico');
+          if (ico) ico.textContent = settings.sound ? '🔊' : '🔇';
+          return; // keep the sheet open for a quick mute/unmute
+        }
+        closeControlSheet();
+      });
+      sheetGrid.appendChild(chip);
+    });
+    historySlot.appendChild(historyPanel);
+    historyPanel.classList.add('in-sheet');
+  } else {
+    if (controlsHome.secondaryParent) {
+      controlsHome.secondaryParent.insertBefore(secondary, controlsHome.secondaryNext);
+    }
+    if (controlsHome.historyParent) {
+      controlsHome.historyParent.insertBefore(historyPanel, controlsHome.historyNext);
+    }
+    historyPanel.classList.remove('in-sheet');
+    sheetGrid.innerHTML = '';
+  }
+}
+
+function openControlSheet() {
+  const sheet = $('#ctrl-sheet');
+  if (!sheet) return;
+  sheet.classList.add('open');
+  sheet.setAttribute('aria-hidden', 'false');
+  ['#ctrl-more', '#ctrl-more-bar'].forEach(sel => {
+    const b = $(sel);
+    if (b) b.setAttribute('aria-expanded', 'true');
+  });
+  sound.play('click');
+}
+
+function closeControlSheet() {
+  const sheet = $('#ctrl-sheet');
+  if (!sheet) return;
+  sheet.classList.remove('open');
+  sheet.setAttribute('aria-hidden', 'true');
+  ['#ctrl-more', '#ctrl-more-bar'].forEach(sel => {
+    const b = $(sel);
+    if (b) b.setAttribute('aria-expanded', 'false');
+  });
+}
+
+function toggleControlSheet() {
+  const sheet = $('#ctrl-sheet');
+  if (!sheet) return;
+  if (sheet.classList.contains('open')) closeControlSheet();
+  else openControlSheet();
+}
+
+function bindControlSheet() {
+  const sheet = $('#ctrl-sheet');
+  if (!sheet) return;
+  const moreBtns = ['#ctrl-more', '#ctrl-more-bar'];
+  moreBtns.forEach(sel => {
+    const b = $(sel);
+    if (b) b.addEventListener('click', toggleControlSheet);
+  });
+  const closeBtn = $('#ctrl-sheet-close');
+  if (closeBtn) closeBtn.addEventListener('click', closeControlSheet);
+  sheet.addEventListener('click', (e) => {
+    if (e.target === sheet) closeControlSheet();
+  });
+  const syncLayout = () => {
+    // Short landscape phones also hide the wide secondary bar (see
+    // css/arena-mobile.css), so they need the sheet too.
+    const compact = ArenaFit.useCompactChrome();
+    placeGameControls(compact);
+    ArenaFit.recalc();
+    if (!compact) closeControlSheet();
+  };
+  if (typeof window.matchMedia === 'function') {
+    const mq = window.matchMedia('(max-width: 767px)');
+    if (mq.addEventListener) mq.addEventListener('change', syncLayout);
+    else if (mq.addListener) mq.addListener(syncLayout);
+  }
+  window.addEventListener('orientationchange', () => setTimeout(syncLayout, 140));
+  syncLayout();
 }
 
 // ---------------------------------------------------------------------------
@@ -963,6 +1177,8 @@ function applySettings() {
   }
   const soundBtn = $('#ctrl-sound');
   if (soundBtn) soundBtn.textContent = settings.sound ? '🔊' : '🔇';
+  const soundChip = $('#ctrl-sound-sheet .sheet-ico');
+  if (soundChip) soundChip.textContent = settings.sound ? '🔊' : '🔇';
   if (!settings.music) sound.stopMusic();
 }
 
@@ -1355,7 +1571,7 @@ function handlePuzzleMove(move, promo) {
     return;
   }
   G.history.push(G.engine.moveHistory[G.engine.moveHistory.length - 1]);
-  G.board.animateMove(move.from, move.to, () => G.board.render(G.engine));
+  G.board.animateMove(move.from, move.to, () => G.board.sync(G.engine));
   sound.play(move.capture ? 'capture' : 'move');
   renderMoveHistory();
 
@@ -1381,7 +1597,7 @@ function handlePuzzleMove(move, promo) {
       if (!G.isPuzzle || G.puzzle !== pz) return;
       G.engine.makeMove(defence, defence.promotes ? 'Q' : null);
       G.history.push(G.engine.moveHistory[G.engine.moveHistory.length - 1]);
-      G.board.animateMove(defence.from, defence.to, () => G.board.render(G.engine));
+      G.board.animateMove(defence.from, defence.to, () => G.board.sync(G.engine));
       sound.play('move');
       renderMoveHistory();
       if (!G.engine.isActive(pz.target)) {
@@ -1472,6 +1688,126 @@ function renderRankingScreen() {
       <div class="r-name"><b>${r.name}</b><div class="hint">${r.sub}</div></div>
       <div class="r-rating">${r.rating}</div>
     </div>`).join('');
+}
+
+// ---------------------------------------------------------------------------
+// PWA: service worker, install prompt, app-mode flags, Android back button
+// ---------------------------------------------------------------------------
+
+let deferredInstallPrompt = null;
+
+function isStandalone() {
+  return (typeof window.matchMedia === 'function' &&
+      window.matchMedia('(display-mode: standalone)').matches) ||
+    (typeof navigator !== 'undefined' && navigator.standalone === true);
+}
+
+function registerServiceWorker() {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+  // file:// (opened straight from disk) cannot host a worker — skip quietly.
+  if (location.protocol !== 'https:' && location.protocol !== 'http:') return;
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('service-worker.js', { scope: './' }).catch(() => { /* offline install unavailable */ });
+  });
+}
+
+function bindInstallPrompt() {
+  const card = $('#install-card');
+  const btn = $('#install-btn');
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    if (card) card.classList.add('show');
+  });
+  if (btn) {
+    btn.addEventListener('click', async () => {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        try { await deferredInstallPrompt.userChoice; } catch (err) { /* dismissed */ }
+        deferredInstallPrompt = null;
+        if (card) card.classList.remove('show');
+        return;
+      }
+      // iOS Safari and browsers without the prompt: explain the manual route.
+      const hint = $('#install-hint');
+      if (hint) {
+        hint.textContent = /iPhone|iPad|iPod/i.test(navigator.userAgent)
+          ? 'Tap Share ➜ “Add to Home Screen” to install.'
+          : 'Open the browser menu ➜ “Install app” / “Add to Home screen”.';
+      }
+      showToast('Use your browser menu to install this app.');
+    });
+  }
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    if (card) card.classList.remove('show');
+    showToast('Four Kings Arena installed.');
+  });
+  // iOS has no prompt event: show the card so the user can follow the hint.
+  if (card && /iPhone|iPad|iPod/i.test(navigator.userAgent) && !isStandalone()) {
+    card.classList.add('show');
+  }
+}
+
+/**
+ * Android hardware back button / browser history. Every in-app navigation
+ * pushes one history entry, so BACK always means "go up one level" instead of
+ * closing the installed app: overlays close first, then the game returns to
+ * the menu, and only the home screen lets the app exit.
+ */
+function bindBackNavigation() {
+  if (typeof history === 'undefined' || !history.pushState) return;
+  try {
+    history.replaceState({ fka: 'home' }, '');
+  } catch (e) { return; }
+
+  const overlayOpen = () => $$('.modal-overlay').some(o => o.style.display === 'flex');
+  const sheetOpen = () => {
+    const sh = $('#ctrl-sheet');
+    return !!(sh && sh.classList.contains('open'));
+  };
+  const closeTopOverlay = () => {
+    const open = $$('.modal-overlay').filter(o => o.style.display === 'flex');
+    if (!open.length) return false;
+    const top = open[open.length - 1];
+    top.style.display = 'none';
+    if (top.id === 'pause-overlay' && G.paused && G.engine && !G.over) resumeGame();
+    return true;
+  };
+
+  // Android only ever needs ONE guard entry: BACK is handled locally (close
+  // the top overlay / sheet, then leave the game, then the lobby) and the
+  // guard is re-armed whenever the app returns to a rest state. Pushing on
+  // every DOM change would fight MutationObservers and trap the user.
+  let guardArmed = false;
+  const arm = () => {
+    if (guardArmed) return;
+    try {
+      history.pushState({ fka: 'guard' }, '');
+      guardArmed = true;
+    } catch (e) { /* ignore */ }
+  };
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-nav], .modal-overlay, #ctrl-sheet')) arm();
+  }, true);
+
+  window.addEventListener('popstate', () => {
+    guardArmed = false;
+    if (sheetOpen()) { closeControlSheet(); arm(); return; }
+    if (closeTopOverlay()) { arm(); return; }
+    const gameActive = $('#screen-game').classList.contains('active');
+    if (gameActive) {
+      if (G.engine && !G.over && !G.isPuzzle) pauseGame();
+      showScreen('home');
+      arm();
+      return;
+    }
+    // Any other screen: BACK returns to the lobby rather than exiting.
+    if (!$('#screen-home').classList.contains('active')) {
+      showScreen('home');
+      arm();
+    }
+  });
 }
 
 // ---------------------------------------------------------------------------

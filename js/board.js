@@ -150,6 +150,51 @@ class BoardView {
       }
     }
     board.appendChild(frag);
+    // seed the incremental-repaint signatures so the first sync() is a true no-op
+    board.querySelectorAll('.fka-cell[data-r]').forEach(cell => {
+      const r = +cell.dataset.r, c = +cell.dataset.c;
+      const piece = engine.grid[r][c];
+      const target = this.legalForSelected.find(m => m.to[0] === r && m.to[1] === c);
+      cell.dataset.sig = (piece ? piece.type + piece.player + (piece.inert ? 'i' : '') : '-') +
+        (target ? (target.capture ? 'c' : 'm') : '-');
+    });
+  }
+
+  /**
+   * Incremental repaint: update only the cells whose contents actually changed.
+   *
+   * `render()` rebuilds the whole 196-cell grid — needed when the orientation,
+   * theme, skin or tilt change, but wasteful for a single move. `sync()` walks
+   * the existing cells, compares a cheap per-cell signature (piece identity +
+   * legal-move marker) and touches only what differs. Selections, hints and the
+   * keyboard cursor are toggled as classes. Falls back to a full render if the
+   * DOM does not look like a board (e.g. after an external re-render).
+   */
+  sync(engine) {
+    this._engine = engine;
+    const board = this.container;
+    const all = board.querySelectorAll('.fka-cell');
+    const live = board.querySelectorAll('.fka-cell[data-r]');
+    if (!engine || all.length !== 196 || live.length !== 160) { this.render(engine); return; }
+
+    live.forEach(cell => {
+      const r = +cell.dataset.r, c = +cell.dataset.c;
+      const piece = engine.grid[r][c];
+      const target = this.legalForSelected.find(m => m.to[0] === r && m.to[1] === c);
+      const sig = (piece ? piece.type + piece.player + (piece.inert ? 'i' : '') : '-') +
+        (target ? (target.capture ? 'c' : 'm') : '-');
+      if (cell.dataset.sig !== sig) {
+        cell.dataset.sig = sig;
+        cell.querySelectorAll('.fka-piece, .move-dot, .capture-dot').forEach(n => n.remove());
+        this._fillCell(cell, piece, r, c);
+      }
+      const sel = !!this.selected && this.selected[0] === r && this.selected[1] === c;
+      if (sel !== cell.classList.contains('selected')) cell.classList.toggle('selected', sel);
+      const hint = this.hintSquares.some(s => s[0] === r && s[1] === c);
+      if (hint !== cell.classList.contains('hint-square')) cell.classList.toggle('hint-square', hint);
+      const cur = !!this.cursor && this.cursor[0] === r && this.cursor[1] === c;
+      if (cur !== cell.classList.contains('cursor')) cell.classList.toggle('cursor', cur);
+    });
   }
 
   _fillCell(cell, piece, r, c) {
@@ -387,4 +432,7 @@ class BoardView {
 if (typeof window !== 'undefined') {
   window.BoardView = BoardView;
   window.rotatePoint = rotatePoint;
+  // Shared with app.js so the player-panel avatars use the very same artwork.
+  window.PLAYER_HEX = PLAYER_HEX;
+  window.pieceGlyphs = pieceGlyphs;
 }

@@ -27,17 +27,7 @@
   .hero-actions { flex-direction: column; align-items: stretch; }
   .hero-actions .btn { width: 100%; }
 
-  /* game screen uses the overlay-panel layout from game-premium.css */
-  .arena {
-    grid-template-columns: minmax(0,1fr);
-    grid-template-rows: max-content;
-    gap: 0;
-  }
-  .panel { padding: 6px 8px; max-width: none; gap: 3px; }
-  .panel-name,   .p-name { font-size: 11px; }
-  .panel-clock,   .p-timer { font-size: 15px; padding: 2px 0; }
-  .panel-status,   .p-meta { font-size: 9px; }
-  .fka-board { width: min(94vw, 94vw); border-width: 2px; }
+  /* the compact four-corner arena layout lives in css/arena-mobile.css */
 
   .setup-grid { grid-template-columns: 1fr; }
 
@@ -73,11 +63,7 @@
   .modal { padding: 22px; }
 }
 
-/* Very small phones: shrink panels further, drop status line if tight */
-@media (max-width: 380px) {
-  .arena { grid-template-columns: minmax(0,1fr); grid-template-rows: max-content; }
-  .panel-clock,   .p-timer { font-size: 13px; }
-}
+/* Very small phones: spacing is tightened in css/arena-mobile.css */
 
 /* ------------------------- Short desktop/laptop viewports (common at
    1280x720 / 1366x768 in browser chrome) — compact the arena chrome so
@@ -90,20 +76,12 @@
     gap: 8px;
     margin-bottom: 10px;
   }
-  .panel { padding: 6px 8px; gap: 3px; }
-  .panel-clock,   .p-timer { font-size: 17px; padding: 2px 0; }
-  .panel-status,   .p-meta { font-size: 10px; }
   .history-panel { max-height: 96px; padding: 8px; }
   .controls-bar { padding: 6px; }
 }
 @media (max-height: 480px) and (orientation: landscape) {
   .bottomnav { display: none; }
   .screen { padding: 8px 10px; }
-  .arena { grid-template-columns: 50px minmax(0,1fr) 50px; grid-template-rows: 44px auto 44px; gap: 6px; margin-bottom: 6px; }
-  .panel { padding: 3px 5px; gap: 2px; }
-  .panel-clock,   .p-timer { font-size: 13px; padding: 1px 0; }
-  .panel-status,   .p-meta { font-size: 8px; }
-  .panel-captured { font-size: 10px; }
   .game-side { gap: 6px; }
   .controls-bar {
     flex-wrap: nowrap;
@@ -124,12 +102,7 @@
    still comes first -- see README for the acknowledged floor here. */
 @media (max-height: 420px) and (orientation: landscape) {
   body:has(#screen-game.active) .topnav { display: none; }
-  .arena { grid-template-columns: 38px minmax(0,1fr) 38px; grid-template-rows: 30px auto 30px; gap: 4px; margin-bottom: 4px; }
-  .panel { padding: 2px 3px; gap: 0; }
-  .panel-name,   .p-name { display: none; }
-  .panel-status,   .p-meta { display: none; }
-  .panel-captured { display: none; }
-  .panel-clock,   .p-timer { font-size: 10px; padding: 0; }
+  .arena { grid-template-columns: 66px minmax(0,1fr) 66px; gap: 4px; margin-bottom: 4px; }
   .history-panel { max-height: 32px; padding: 4px; }
 }
 

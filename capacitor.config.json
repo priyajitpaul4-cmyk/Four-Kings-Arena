@@ -1,0 +1,13 @@
+{
+  "appId": "com.fourkingsarena.app",
+  "appName": "Four Kings Arena",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#1d2124",
+    "webContentsDebuggingEnabled": false
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="colorPrimary">#1D2124</color>
+    <color name="colorPrimaryDark">#141719</color>
+    <color name="colorAccent">#D9A62E</color>
+    <color name="fkaBackground">#1D2124</color>
+</resources>

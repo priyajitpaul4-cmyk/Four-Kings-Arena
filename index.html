@@ -5,15 +5,28 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <title>Four Kings Arena — 4-Player Chess</title>
 <meta name="description" content="Four Kings Arena: a four-player chess arena. Play against three computer opponents or face-to-face on one device.">
-<meta name="theme-color" content="#151225">
+<meta name="theme-color" content="#1d2124">
+<meta name="color-scheme" content="dark light">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Four Kings Arena">
+<meta name="application-name" content="Four Kings Arena">
+<meta name="format-detection" content="telephone=no">
+<meta property="og:title" content="Four Kings Arena — 4-Player Chess">
+<meta property="og:description" content="Four players. One board. One champion. A real four-player chess engine, offline-ready and installable.">
+<meta property="og:type" content="website">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="assets/icons/icon-192.svg">
+<link rel="icon" href="assets/icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="assets/icons/icon-180.png">
+<link rel="mask-icon" href="assets/icons/icon.svg" color="#d9a62e">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/board.css">
 <link rel="stylesheet" href="css/responsive.css">
 <link rel="stylesheet" href="css/game-premium.css">
 <link rel="stylesheet" href="css/screens.css">
+<link rel="stylesheet" href="css/arena-mobile.css">
 </head>
 <body>
 <div id="app">
@@ -58,6 +71,15 @@
         <button class="quick-card" data-nav="puzzles"><span>🧩</span><b>Puzzles</b><small>15 tactical studies</small></button>
         <button class="quick-card" data-nav="achievements"><span>🏅</span><b>Achievements</b><small id="quick-ach-count">0 / 12</small></button>
         <button class="quick-card" data-nav="ranking"><span>🏆</span><b>Ranking</b><small>Arena standings</small></button>
+      </div>
+
+      <div class="install-card" id="install-card">
+        <span class="ic-icon">📲</span>
+        <span class="ic-body">
+          <b>Install Four Kings Arena</b>
+          <small id="install-hint">Play full-screen, offline, straight from your home screen.</small>
+        </span>
+        <button class="btn btn-primary" id="install-btn">Install</button>
       </div>
 
       <div class="home-recent">
@@ -108,6 +130,7 @@
         <div class="setup-card">
           <h3>Board Theme</h3>
           <select id="board-theme-select" class="select">
+            <option value="arena">Arena (white)</option>
             <option value="classic">Classic Wooden</option>
             <option value="tournament">Tournament Green</option>
             <option value="wood">Rich Brown</option>
@@ -157,7 +180,7 @@
       <header class="game-header" aria-label="Game header">
         <button class="game-header-btn" data-nav="home" aria-label="Back to home">‹</button>
         <div class="game-title"><span>♛</span> FOUR KINGS <em>ARENA</em></div>
-        <button class="game-header-btn" data-nav="settings" aria-label="Open settings">⚙</button>
+        <button class="game-header-btn" id="ctrl-more" aria-label="More game controls" aria-expanded="false">⋯</button>
       </header>
       <div class="arena" id="arena" aria-label="Four-player chess arena">
         <div class="panel" id="panel-yellow"></div>
@@ -172,11 +195,12 @@
       <div class="game-side">
         <div class="controls-bar" id="controls-bar" aria-label="Game controls">
           <button class="ctrl-btn primary-control" id="ctrl-new" aria-label="Restart game"><span class="ctrl-icon">↻</span><span>Restart</span></button>
-          <button class="ctrl-btn primary-control" id="ctrl-flip" aria-label="Rotate pieces and board"><span class="ctrl-icon">♜</span><span>Pieces</span></button>
+          <button class="ctrl-btn primary-control" id="ctrl-flip" aria-label="Rotate pieces and board"><span class="ctrl-icon">♜</span><span>Rotate</span></button>
           <button class="ctrl-btn primary-control" id="ctrl-undo" aria-label="Undo last move"><span class="ctrl-icon">↶</span><span>Undo</span></button>
           <button class="ctrl-btn primary-control" id="ctrl-redo" aria-label="Redo move"><span class="ctrl-icon">↷</span><span>Redo</span></button>
           <button class="ctrl-btn primary-control" id="ctrl-hint" aria-label="Show a possible move"><span class="ctrl-icon">💡</span><span>Hint</span></button>
-          <div class="secondary-controls" aria-label="More game controls">
+          <button class="ctrl-btn primary-control mobile-only-ctrl" id="ctrl-more-bar" aria-label="More game controls" aria-expanded="false"><span class="ctrl-icon">⋯</span><span>More</span></button>
+          <div class="secondary-controls" id="secondary-controls" aria-label="More game controls">
             <button class="ctrl-btn" id="ctrl-pause">Pause</button>
             <button class="ctrl-btn" id="ctrl-sound" aria-label="Toggle sound">🔊</button>
             <button class="ctrl-btn danger" id="ctrl-resign">Resign</button>
@@ -226,6 +250,21 @@
         </div>
       </div>
     </section>
+
+    <!-- ===================== MORE CONTROLS SHEET (phones) =====================
+         The real .secondary-controls and .history-panel nodes are MOVED here
+         by js/app.js on compact layouts (and moved back on desktop), so a
+         single instance of each control exists at all times — no duplicated
+         IDs, no duplicated handlers. -->
+    <div id="ctrl-sheet" role="dialog" aria-modal="true" aria-label="More game controls" aria-hidden="true">
+      <div class="sheet-panel">
+        <div class="sheet-grab" aria-hidden="true"></div>
+        <p class="sheet-title">Game controls</p>
+        <div class="sheet-grid" id="ctrl-sheet-grid"></div>
+        <div id="ctrl-sheet-history-slot"></div>
+        <button class="btn btn-secondary btn-block" id="ctrl-sheet-close" style="margin-top:10px">Done</button>
+      </div>
+    </div>
 
     <!-- ===================== HISTORY ===================== -->
     <section class="screen" id="screen-history">
@@ -345,6 +384,7 @@
         <div class="settings-row">
           <span>Board theme</span>
           <select id="set-board-theme" class="select">
+            <option value="arena">Arena (white)</option>
             <option value="classic">Classic Wooden</option>
             <option value="tournament">Tournament Green</option>
             <option value="wood">Rich Brown</option>

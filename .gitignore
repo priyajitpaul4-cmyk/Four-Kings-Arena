@@ -1,9 +1,22 @@
 # dependencies (dev-only: jsdom for tests)
 node_modules/
 
-# QA scratch (the uploaded reference screenshot copy)
+# QA scratch
 .ref-screenshot.jpg
 
 # misc
 *.log
 .DS_Store
+
+# --- Android / Gradle build output (never commit build artefacts) ---
+android-pwa/.gradle/
+android-pwa/build/
+android-pwa/app/build/
+android-pwa/capacitor-cordova-android-plugins/build/
+android-pwa/local.properties
+android-pwa/.idea/
+android-pwa/*.iml
+android-pwa/app/release/
+*.jks
+*.keystore
+!android-pwa/gradle/wrapper/gradle-wrapper.jar

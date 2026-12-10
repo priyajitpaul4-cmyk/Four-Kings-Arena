@@ -1,0 +1,805 @@
+/* =========================================================================
+   arena-mobile.css — the reference-matching four-sided arena
+   -------------------------------------------------------------------------
+   Loaded AFTER style.css, board.css, responsive.css, game-premium.css and
+   screens.css so it owns the final say on the live game screen only.
+
+   Everything about the mobile arena is derived from three numbers that
+   js/arena.js measures from the real DOM and publishes as CSS variables:
+
+     --fka-board   board side length (px)
+     --fka-cell    one board column  (= --fka-board / 14)
+     --fka-gutter  distance from the viewport edge to the board's edge
+     --fka-top     distance from the arena's top edge to the board's top
+
+   The four player panels are therefore *locked* to the cross board's four
+   empty 3×3 corners: they can never drift, overlap a playable square, or
+   overlap each other, at any screen size.
+
+   The panels are positioned by SIDE (top / right / bottom / left), never by
+   colour, so rotating the board moves every timer with its army.
+   ========================================================================= */
+
+/* ------------------------------------------------------------------ */
+/* 0 · tokens                                                          */
+/* ------------------------------------------------------------------ */
+
+#screen-game {
+  --fka-board: 288px;
+  --fka-cell: calc(var(--fka-board) / 14);
+  --fka-gutter: 0px;
+  --fka-top: 0px;
+  --panel-bg: rgba(19, 22, 25, 0.92);
+  --panel-line: rgba(255, 255, 255, 0.10);
+  --panel-ink: #e9edf0;
+  --board-light: #ffffff;
+  --board-dark: #d2d7dd;
+}
+
+/* per-player palette: pill gradient + identity dot + avatar ring */
+#screen-game .panel      { --pc: #d9a62e; --pc1: #e2b043; --pc2: #a8741f; }
+#screen-game .panel.p-yellow { --pc: #d9a62e; --pc1: #e2b043; --pc2: #a8741f; }
+#screen-game .panel.p-green  { --pc: #3f9a5b; --pc1: #3f9a5b; --pc2: #23603a; }
+#screen-game .panel.p-blue   { --pc: #2b7fc4; --pc1: #2b7fc4; --pc2: #14558f; }
+#screen-game .panel.p-red    { --pc: #c0453f; --pc1: #c0453f; --pc2: #8d2a28; }
+
+/* ------------------------------------------------------------------ */
+/* 1 · panel skeleton (shared by both layouts)                         */
+/* ------------------------------------------------------------------ */
+
+#screen-game .panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-line);
+  border-radius: 11px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: opacity 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease, filter 0.22s ease;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* identity bar: colour dot · small clock · avatar chip */
+#screen-game .panel .p-id {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.34em;
+  min-width: 0;
+  padding: 0 0.24em;
+  border-radius: 0.4em;
+  background: rgba(35, 39, 43, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+#screen-game .panel .p-lead {
+  display: flex;
+  align-items: center;
+  gap: 0.30em;
+  min-width: 0;
+  overflow: hidden;
+}
+
+#screen-game .panel .p-dot {
+  flex: 0 0 auto;
+  width: 0.46em;
+  height: 0.46em;
+  border-radius: 50%;
+  background: var(--pc1);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pc1) 22%, transparent);
+}
+
+#screen-game .panel .p-mini {
+  font: 600 0.78em/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: #d3d9dd;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+#screen-game .panel .player-avatar {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 1.55em;
+  height: 1.55em;
+  border-radius: 0.34em;
+  background:
+    radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.22), transparent 60%),
+    linear-gradient(160deg, color-mix(in srgb, var(--pc1) 42%, #0c1013), #0b0e10);
+  border: 1.5px solid color-mix(in srgb, var(--pc1) 70%, #ffffff 10%);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+#screen-game .panel .player-avatar svg { width: 92%; height: 92%; display: block; }
+#screen-game .panel .player-avatar .cap-glyph {
+  font-size: 0.95em;
+  line-height: 1;
+  color: var(--pc1);
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45));
+}
+
+/* right-hand corners mirror the identity bar: avatar faces the board centre */
+#screen-game .panel.side-right .p-id { flex-direction: row-reverse; }
+
+/* coloured timer pill: white clock icon · large white countdown */
+#screen-game .panel .p-clock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35em;
+  min-width: 0;
+  padding: 0 0.34em;
+  border-radius: 0.44em;
+  background: linear-gradient(180deg, var(--pc1) 0%, var(--pc2) 100%);
+  border: 1px solid color-mix(in srgb, var(--pc1) 55%, #ffffff 12%);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transition: filter 0.22s ease, box-shadow 0.22s ease, transform 0.22s ease;
+  overflow: hidden;
+}
+
+#screen-game .panel .p-clock-ico {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 1.05em;
+  height: 1.05em;
+  color: #fff;
+  opacity: 0.95;
+}
+#screen-game .panel .p-clock-ico svg { width: 100%; height: 100%; display: block; }
+
+#screen-game .panel .p-timer {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: right;
+  font: 800 1.28em/1.05 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: 0.01em;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  font-variant-numeric: tabular-nums;
+  animation: none;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+/* accessibility-only text on the compact layout */
+#screen-game .panel .p-name,
+#screen-game .panel .p-meta { min-width: 0; }
+
+/* --- state: active turn ------------------------------------------- */
+#screen-game .panel.is-active .p-clock,
+#screen-game .panel.turn-ring .p-clock {
+  filter: saturate(1.14) brightness(1.1);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.55), 0 0 16px color-mix(in srgb, var(--pc1) 55%, transparent);
+}
+#screen-game .panel:not(.is-active):not(.turn-ring) .p-clock { filter: saturate(0.72) brightness(0.86); }
+#screen-game .panel:not(.is-active):not(.turn-ring) .p-timer { color: rgba(255, 255, 255, 0.88); }
+
+#screen-game .panel.is-active,
+#screen-game .panel.turn-ring {
+  border-color: color-mix(in srgb, var(--pc1) 65%, transparent);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45), 0 0 18px color-mix(in srgb, var(--pc1) 34%, transparent);
+}
+
+/* --- state: eliminated -------------------------------------------- */
+#screen-game .panel.eliminated { opacity: 0.42; filter: grayscale(0.85); }
+#screen-game .panel.eliminated .p-clock { filter: grayscale(1) brightness(0.7); }
+#screen-game .panel.eliminated .p-timer { text-decoration: line-through; text-decoration-thickness: 2px; }
+
+/* --- state: low time ---------------------------------------------- */
+#screen-game .panel.low-time .p-timer { color: #ffe9a8; }
+#screen-game .panel.low-time .p-clock {
+  animation: fka-low-pulse 1.5s ease-in-out infinite;
+}
+#screen-game .panel.critical-time .p-timer,
+#screen-game .panel .p-clock.critical-time .p-timer { color: #fff2f0; }
+#screen-game .panel.critical-time .p-clock {
+  background: linear-gradient(180deg, #e0554f, #9b2724);
+  animation: fka-critical 0.95s ease-in-out infinite;
+}
+@keyframes fka-low-pulse {
+  0%, 100% { box-shadow: 0 2px 8px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.22); }
+  50% { box-shadow: 0 2px 12px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 0 14px rgba(255, 214, 102, 0.42); }
+}
+@keyframes fka-critical {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.62; }
+}
+
+/* ------------------------------------------------------------------ */
+/* 2 · desktop / landscape: panels in the grid around the board       */
+/* ------------------------------------------------------------------ */
+
+#screen-game .arena { position: relative; }
+
+#screen-game .panel-top    { grid-area: 1 / 1; align-self: end;   justify-self: end; }
+#screen-game .panel-right  { grid-area: 1 / 3; align-self: end;   justify-self: start; }
+#screen-game .panel-left   { grid-area: 3 / 1; align-self: start; justify-self: end; }
+#screen-game .panel-bottom { grid-area: 3 / 3; align-self: start; justify-self: start; }
+
+@media (min-width: 901px) and (min-height: 501px) {
+  #screen-game .panel {
+    width: 100%;
+    max-width: 190px;
+    min-width: 104px;
+    padding: 7px;
+    gap: 5px;
+    font-size: clamp(10.5px, 0.86vw, 13.5px);
+  }
+  #screen-game .panel .p-id { height: 2.05em; }
+  #screen-game .panel .p-clock { height: 2.85em; }
+
+  /* names + captured counts live here (there is room on wide screens) */
+  #screen-game .panel .p-name {
+    display: block;
+    font-size: 0.9em;
+    font-weight: 600;
+    line-height: 1.15;
+    color: var(--panel-ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: center;
+  }
+  #screen-game .panel .p-name small { font-size: 0.82em; opacity: 0.8; }
+  #screen-game .panel .p-meta {
+    display: block;
+    font-size: 0.76em;
+    line-height: 1.1;
+    color: var(--ink-2, #8f89b3);
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #screen-game .panel .p-meta.status-check { color: var(--danger, #e0554f); font-weight: 700; }
+}
+
+/* laptop / landscape with room for the full identity lines */
+@media (orientation: landscape) and (min-height: 501px) and (max-width: 900px) {
+  #screen-game .panel {
+    width: 100%;
+    max-width: 170px;
+    min-width: 100px;
+    padding: 6px;
+    gap: 4px;
+    font-size: clamp(10px, 1.4vh, 12.5px);
+  }
+  #screen-game .panel .p-name { display: block; font-size: 0.9em; text-align: center; }
+  #screen-game .panel .p-meta { display: block; font-size: 0.76em; text-align: center; color: var(--ink-2, #8f89b3); }
+}
+
+/* short landscape (phone held sideways): keep the board big */
+@media (orientation: landscape) and (max-height: 500px) {
+  #screen-game .panel {
+    max-width: 132px;
+    min-width: 82px;
+    padding: 4px;
+    gap: 3px;
+    font-size: 10px;
+    border-radius: 8px;
+  }
+  #screen-game .panel .p-name { font-size: 0.78em; }
+  #screen-game .panel .p-meta { display: none; }
+  #screen-game .panel .p-id { height: 1.9em; }
+  #screen-game .panel .p-clock { height: 2.5em; }
+  #screen-game .arena {
+    grid-template-columns: minmax(88px, 1fr) minmax(0, 1fr) minmax(88px, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    align-items: center;
+  }
+  #screen-game .board-wrap { grid-area: 1 / 2; }
+  #screen-game .panel-top    { grid-area: 1 / 1; align-self: start; justify-self: end; }
+  #screen-game .panel-left   { grid-area: 1 / 1; align-self: end;   justify-self: end; }
+  #screen-game .panel-right  { grid-area: 1 / 3; align-self: start; justify-self: start; }
+  #screen-game .panel-bottom { grid-area: 1 / 3; align-self: end;   justify-self: start; }
+}
+
+/* ------------------------------------------------------------------ */
+/* 3 · phones & portrait tablets: reference corner layout              */
+/* ------------------------------------------------------------------ */
+/*
+   Measured from the reference screenshot (864 × 1152 CSS px):
+
+     board               828 × 828 px  = 96 % of width, exactly centred
+     one board column     59 px       (board / 14)
+     corner block        177 × 103 px = 3 columns wide × 1.75 tall
+     block offset          2 px from the screen edge, 2 px from the board
+     identity bar        0.5 of the block height (dark #23272b)
+     timer pill          0.5 of the block height (army colour)
+
+   Every one of those numbers is reproduced below as a ratio of --fka-cell,
+   so the design scales exactly from a 320 px phone to a 1024 px tablet.
+*/
+
+@media (orientation: portrait) and (max-width: 900px) {
+
+  /* The wide secondary control bar is hidden on phones (the sheet replaces
+     it). Win the cascade against the desktop rule in game-premium.css. */
+  #screen-game #secondary-controls { display: none; }
+
+  /* The game owns the whole viewport: no scrolling, no rubber-banding, so
+     the board can never be pushed off-screen while playing. */
+  body:has(#screen-game.active) {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    background:
+      radial-gradient(ellipse at 50% 34%, rgba(46, 54, 60, 0.40), transparent 64%),
+      linear-gradient(180deg, #171a1d 0%, #1d2124 46%, #141719 100%);
+  }
+
+  #screen-game.active {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    height: 100dvh;
+    padding:
+      max(2px, env(safe-area-inset-top))
+      env(safe-area-inset-right)
+      0
+      env(safe-area-inset-left);
+    gap: 0;
+  }
+
+  /* ---- slim header ------------------------------------------------ */
+  #screen-game .game-header {
+    min-height: 30px;
+    padding-inline: 6px;
+    justify-content: space-between;
+  }
+  #screen-game .game-title {
+    font-size: 9.5px;
+    letter-spacing: 0.2em;
+    opacity: 0.85;
+  }
+  #screen-game .game-title span { font-size: 1.3em; margin-right: 5px; }
+  #screen-game .game-header-btn {
+    width: 32px;
+    height: 32px;
+    font-size: 17px;
+    border-color: rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.05);
+    color: #d5dce1;
+  }
+
+  /* ---- arena: a positioning context sized to the real free space --- */
+  #screen-game .arena {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    max-width: none;
+  }
+
+  #screen-game .board-wrap {
+    position: absolute;
+    left: var(--fka-gutter);
+    top: var(--fka-top);
+    width: var(--fka-board);
+    height: var(--fka-board);
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  /* ---- board: crisp white / light-grey squares, no ornament ------- */
+  #screen-game .fka-board {
+    border: 0;
+    outline: 0;
+    border-radius: 2px;
+    background: transparent;
+    box-shadow: none;
+  }
+  #screen-game .fka-board.theme-arena .shade-light { background: #ffffff; }
+  #screen-game .fka-board.theme-arena .shade-dark  { background: #d2d7dd; }
+
+  /* pieces: scale with the board instead of the viewport */
+  #screen-game .fka-piece { width: 92%; height: 92%; }
+  #screen-game .fka-svg-piece { width: 100%; height: 100%; }
+
+  /* ---- the four corner blocks ------------------------------------- */
+  #screen-game .panel {
+    position: absolute;
+    z-index: 4;
+    box-sizing: border-box;
+    width: calc(var(--fka-cell) * 3);
+    height: calc(var(--fka-cell) * 1.75);
+    padding: 0;
+    gap: 0;
+    font-size: calc(var(--fka-cell) * 0.40);
+    line-height: 1;
+    border-radius: calc(var(--fka-cell) * 0.16);
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    overflow: hidden;
+  }
+  /* row clipping + rounding live on the two children so each half keeps its
+     own radius (identity bar on top, timer pill underneath). */
+  #screen-game .panel .p-id,
+  #screen-game .panel .p-clock {
+    flex: 1 1 50%;
+    height: auto;
+    min-height: 0;
+    border-radius: 0;
+    border: 0;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+  }
+  #screen-game .panel .p-id {
+    background: #23272b;
+    padding: 0 calc(var(--fka-cell) * 0.16);
+  }
+  #screen-game .panel .p-clock {
+    padding: 0 calc(var(--fka-cell) * 0.18) 0 calc(var(--fka-cell) * 0.20);
+    box-shadow: none;
+    border-radius: 0;
+    justify-content: flex-start;
+  }
+  #screen-game .panel .p-clock .p-timer { flex: 1 1 auto; text-align: right; }
+  #screen-game .panel .p-name,
+  #screen-game .panel .p-meta { display: none; }
+
+  /* upper band: identity bar on top, timer pill below (nearest the board) */
+  #screen-game .panel-top,
+  #screen-game .panel-right {
+    top: calc(var(--fka-top) + var(--fka-cell));
+    flex-direction: column;
+  }
+  #screen-game .panel-top .p-clock,
+  #screen-game .panel-right .p-clock {
+    border-bottom-left-radius: calc(var(--fka-cell) * 0.16);
+    border-bottom-right-radius: calc(var(--fka-cell) * 0.16);
+  }
+  #screen-game .panel-top .p-id,
+  #screen-game .panel-right .p-id {
+    border-top-left-radius: calc(var(--fka-cell) * 0.16);
+    border-top-right-radius: calc(var(--fka-cell) * 0.16);
+  }
+
+  /* lower band: timer pill on top (nearest the board), bar underneath */
+  #screen-game .panel-left,
+  #screen-game .panel-bottom {
+    bottom: calc(var(--fka-top) + var(--fka-cell));
+    flex-direction: column-reverse;
+  }
+  #screen-game .panel-left .p-clock,
+  #screen-game .panel-bottom .p-clock {
+    border-top-left-radius: calc(var(--fka-cell) * 0.16);
+    border-top-right-radius: calc(var(--fka-cell) * 0.16);
+  }
+  #screen-game .panel-left .p-id,
+  #screen-game .panel-bottom .p-id {
+    border-bottom-left-radius: calc(var(--fka-cell) * 0.16);
+    border-bottom-right-radius: calc(var(--fka-cell) * 0.16);
+  }
+
+  /* horizontal anchoring: two blocks flush with the screen edge, the other
+     two flush with the board's edge (mirroring the reference) */
+  #screen-game .panel-top,
+  #screen-game .panel-left   { left: calc(var(--fka-gutter) * 0.02); }
+  #screen-game .panel-right,
+  #screen-game .panel-bottom { right: calc(var(--fka-gutter) * 0.02); }
+
+  /* inactive players recede; the active army's pill glows */
+  #screen-game .panel.is-active .p-clock,
+  #screen-game .panel.turn-ring .p-clock {
+    box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.55) inset,
+                0 0 14px color-mix(in srgb, var(--pc1) 55%, transparent);
+    filter: saturate(1.1) brightness(1.06);
+  }
+  #screen-game .panel:not(.is-active):not(.turn-ring) .p-clock {
+    filter: saturate(0.78) brightness(0.9);
+  }
+  #screen-game .panel:not(.is-active):not(.turn-ring) .p-timer {
+    color: rgba(255, 255, 255, 0.9);
+  }
+
+  /* ---- controls --------------------------------------------------- */
+  /* On phones the board hugs the top of its box, so the four corner blocks
+     (which hang one cell below the board's top edge and one cell above its
+     bottom edge) must NOT be vertically centred — the block bands are already
+     baked into --fka-top by js/arena.js. */
+  #screen-game .game-side {
+    width: 100%;
+    margin: 0;
+    gap: 0;
+  }
+  #screen-game .controls-bar {
+    width: 100%;
+    margin: 0;
+    padding: 4px 6px calc(4px + env(safe-area-inset-bottom));
+    gap: 7px;
+    justify-content: center;
+    flex-wrap: nowrap;
+    overflow: visible;
+    background: transparent;
+    border: 0;
+  }
+  #screen-game .ctrl-btn.primary-control {
+    width: 46px;
+    min-width: 46px;
+    height: 46px;
+    min-height: 46px;
+    flex: 0 0 46px;
+    border-radius: 50%;
+    font-size: 8.5px;
+    gap: 0;
+  }
+  #screen-game .primary-control .ctrl-icon { font-size: 17px; line-height: 18px; }
+  #screen-game #history-toggle { display: none; }
+}
+
+/* very small phones: 5 × 44 px controls still fit a 320 px screen */
+@media (orientation: portrait) and (max-width: 360px) {
+  #screen-game .game-title { font-size: 9px; letter-spacing: 0.14em; }
+  #screen-game .ctrl-btn.primary-control {
+    width: 44px; min-width: 44px; height: 44px; min-height: 44px; flex-basis: 44px;
+  }
+  #screen-game .controls-bar { gap: 4px; }
+}
+
+/* 376–430 px: the reference phone class — a touch more air */
+@media (orientation: portrait) and (min-width: 376px) and (max-width: 430px) {
+  #screen-game .ctrl-btn.primary-control {
+    width: 48px; min-width: 48px; height: 48px; min-height: 48px; flex-basis: 48px;
+    font-size: 9px;
+  }
+  #screen-game .controls-bar { gap: 9px; padding-top: 6px; }
+}
+
+/* 431–600 px: large phones / small tablets in portrait */
+@media (orientation: portrait) and (min-width: 431px) and (max-width: 600px) {
+  #screen-game .ctrl-btn.primary-control {
+    width: 52px; min-width: 52px; height: 52px; min-height: 52px; flex-basis: 52px;
+    font-size: 9.5px;
+  }
+  #screen-game .primary-control .ctrl-icon { font-size: 19px; line-height: 20px; }
+  #screen-game .controls-bar { gap: 12px; padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+}
+
+/* ------------------------------------------------------------------ */
+/* 3b · the "more" entry points and the compact chrome switch         */
+/* ------------------------------------------------------------------ */
+
+#screen-game #ctrl-more,
+#screen-game #ctrl-more-bar { display: none; }
+
+/* Phones (portrait) and short-landscape phones use the control sheet, so the
+   wide secondary bar is hidden there and the More button appears instead.
+   The list is EXCLUSIVE on purpose: a bare `(orientation: landscape)` query
+   also matches a desktop window, which would otherwise hide the desktop
+   control bar after the later rule wins. */
+@supports (height: 100dvh) {
+  @media (max-width: 900px), (orientation: landscape) and (max-height: 500px) {
+    #screen-game #secondary-controls { display: none !important; }
+    #screen-game #ctrl-more-bar { display: flex; }
+  }
+  @media (orientation: portrait) and (max-width: 900px) {
+    #screen-game #ctrl-more { display: flex; }
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* 4 · control sheet (mobile "more" menu)                             */
+/* ------------------------------------------------------------------ */
+
+#ctrl-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 260;
+  display: none;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(6, 8, 10, 0.62);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  padding: 0 0 env(safe-area-inset-bottom, 0px);
+}
+#ctrl-sheet.open { display: flex; animation: sheet-fade 0.16s ease; }
+@keyframes sheet-fade { from { opacity: 0; } to { opacity: 1; } }
+
+#ctrl-sheet .sheet-panel {
+  width: min(560px, 100%);
+  max-height: 78dvh;
+  overflow-y: auto;
+  padding: 12px 14px calc(14px + env(safe-area-inset-bottom));
+  background: #12161a;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 0;
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.55);
+  animation: sheet-up 0.2s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+@keyframes sheet-up { from { transform: translateY(18px); opacity: 0.6; } to { transform: none; opacity: 1; } }
+
+#ctrl-sheet .sheet-grab {
+  width: 42px; height: 4px; margin: 0 auto 10px;
+  border-radius: 999px; background: rgba(255, 255, 255, 0.22);
+}
+#ctrl-sheet .sheet-title {
+  margin: 0 0 10px;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #98a1a8;
+  text-align: center;
+}
+#ctrl-sheet .sheet-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+#ctrl-sheet .sheet-grid .ctrl-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 62px;
+  padding: 8px 4px;
+  font-size: 11px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: #e6ebee;
+}
+#ctrl-sheet .sheet-grid .ctrl-btn .sheet-ico { font-size: 19px; line-height: 1; }
+#ctrl-sheet .sheet-grid .ctrl-btn.danger { color: #ef8b86; border-color: rgba(224, 85, 79, 0.4); }
+#ctrl-sheet .sheet-grid .ctrl-btn:active { transform: scale(0.96); }
+
+#ctrl-sheet .history-panel {
+  position: static;
+  width: 100%;
+  max-height: 40dvh;
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+}
+#ctrl-sheet .history-panel h3 { font-size: 11px; margin: 0 0 6px; }
+#ctrl-sheet .history-panel .move-list { max-height: 30dvh; }
+
+/* desktop: the sheet is never used */
+@media (min-width: 901px) and (orientation: landscape) {
+  #ctrl-sheet { display: none !important; }
+}
+@media (orientation: portrait) and (min-width: 901px) {
+  #ctrl-sheet { display: none !important; }
+}
+
+/* ------------------------------------------------------------------ */
+/* 5 · PWA / standalone tweaks                                        */
+/* ------------------------------------------------------------------ */
+
+html.fka-standalone body { overscroll-behavior: none; }
+html.fka-standalone #screen-game.active { height: 100dvh; }
+
+/* no pull-to-refresh / rubber-band while playing */
+body:has(#screen-game.active) { overscroll-behavior: none; }
+
+/* kill the 300ms double-tap zoom on the board and the controls */
+.fka-board, .fka-cell, .ctrl-btn, .panel, .game-header-btn {
+  touch-action: manipulation;
+}
+
+/* ------------------------------------------------------------------ */
+/* 6 · install banner                                                 */
+/* ------------------------------------------------------------------ */
+
+.install-card {
+  display: none;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  margin: 14px auto 0;
+  max-width: 560px;
+  border-radius: 14px;
+  border: 1px solid rgba(240, 193, 75, 0.4);
+  background: linear-gradient(120deg, rgba(201, 162, 39, 0.16), rgba(201, 162, 39, 0.03));
+}
+.install-card.show { display: flex; }
+.install-card .ic-icon { font-size: 24px; }
+.install-card .ic-body { flex: 1; min-width: 0; }
+.install-card .ic-body b { display: block; font-size: 14px; }
+.install-card .ic-body small { opacity: 0.75; font-size: 12px; }
+.install-card button { flex: 0 0 auto; }
+
+/* ------------------------------------------------------------------ */
+/* 8 · screen-class polish (601–1440 band, setup / settings / history) */
+/* ------------------------------------------------------------------ */
+
+/* Tablets and small laptops have room for two columns on the setup screen
+   instead of one very wide stack. */
+@media (min-width: 601px) and (max-width: 1024px) {
+  .setup-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    align-items: start;
+  }
+  .setup-grid > *:first-child { grid-column: 1 / -1; }
+}
+
+/* Long lists (move history, saved games, achievements) scroll inside their
+   card rather than pushing the page — a phone should never scroll sideways
+   or lose the primary action off-screen. */
+@media (max-width: 900px) {
+  .history-panel,
+  #history-panel,
+  .saved-list,
+  .ach-list {
+    max-height: min(46vh, 360px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+  /* tables and stat grids get a horizontal scroller instead of overflowing */
+  .stats-table-wrap,
+  .rank-list {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* Modal dialogs: keep them inside the safe area on a notched phone and let
+   tall ones scroll. */
+@media (max-width: 900px) {
+  .modal-overlay {
+    padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
+  }
+  .modal,
+  .result-modal {
+    padding: 20px 16px;
+    max-width: calc(100vw - 20px);
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+  .modal h2, .result-modal h2 { font-size: 20px; }
+  .modal-actions { flex-wrap: wrap; }
+  /* long labels must not force a scrollbar on 320px screens */
+  .btn, .select, .chip { max-width: 100%; }
+  .btn { white-space: normal; }
+}
+
+/* 320 px is the narrowest supported width: tighten the horizontal rhythm. */
+@media (max-width: 340px) {
+  .screen { padding-left: 12px; padding-right: 12px; }
+  .btn { padding-left: 12px; padding-right: 12px; font-size: 14px; }
+  .card { padding: 12px; }
+}
+
+/* ------------------------------------------------------------------ */
+/* 7 · reduced motion                                                 */
+/* ------------------------------------------------------------------ */
+
+@media (prefers-reduced-motion: reduce) {
+  #screen-game .panel.low-time .p-clock,
+  #screen-game .panel.critical-time .p-clock { animation: none !important; }
+  #ctrl-sheet.open, #ctrl-sheet .sheet-panel { animation: none !important; }
+}

@@ -83,6 +83,10 @@ Pawns promote to **Queen, Rook, Bishop or Knight**. Default: auto-queen (house-r
 
 **Meta** — profile with rating & categories, statistics with results chart, game history (delete-able), 12 achievements, local arena ranking.
 
+**Mobile-first arena UI** — the game screen is rebuilt around the reference layout: the 14×14 cross board is measured against the *free* area (viewport − header − controls − safe areas), so it is always completely visible, never cropped and never scrolls sideways. Four timer plaques sit in the corners, one cell off the board: identity bar (clock + avatar) plus a coloured countdown pill — Yellow top, Green right, Red bottom, Blue left, and they follow board rotation. Secondary controls collapse into a bottom sheet; a short-landscape breakpoint keeps the board usable on a phone turned sideways.
+
+**Installable** — full PWA (manifest, service worker, maskable icons, offline shell) plus a Capacitor Android project.
+
 **Accessibility** — full keyboard control (arrow-key board cursor, Enter/Space to move, Esc to cancel; U undo, Shift+U redo, H hint, P pause, R rotate, M mute), touch-friendly targets, ARIA labels on board and controls, responsive layout (desktop side panels → mobile top/bottom panels).
 
 ---
@@ -99,11 +103,16 @@ python3 -m http.server 8080
 ## Tests
 
 ```bash
-node tests/engine.test.js    # rules engine: 187 assertions
-node tests/ai.test.js        # AI levels: 30 assertions
-node tests/puzzles.test.js   # puzzles + tutorial verified against engine: 396 assertions
-npm install --no-save jsdom && node tests/smoke.test.js  # full-app boot/interaction smoke: 42 assertions
+node tests/engine.test.js    # rules engine — 187 assertions
+node tests/ai.test.js        # AI levels — 30 assertions
+node tests/puzzles.test.js   # puzzles + tutorial verified against the engine — 396 assertions
+node tests/realtag.test.js   # asset/id integrity + PWA & Android shell contract — 50 assertions
+node tests/layout.test.js    # board-fitting maths at every target viewport — 88 assertions
+node tests/css-audit.test.js # real CSS cascade audit at 11 viewports — 68 assertions
+npm install --no-save jsdom && node tests/smoke.test.js  # full-app boot/interaction + repaint smoke — 72 assertions
 ```
+
+`css-audit` parses the actual stylesheets, resolves media queries against a target viewport and picks the winning declaration by specificity/order, so the responsive contract is asserted without a headless browser. `smoke` boots the whole app in jsdom and drives it through real clicks. See **TESTING.md** for the full matrix and the known jsdom limitations.
 
 Every puzzle and tutorial step in `js/training.js` is verified by the test suite against the real engine — solutions are legal and the goals (mate, fork, promotion, defence) are engine-proved, including “every defence loses” for the mate-in-2 studies.
 
@@ -111,7 +120,7 @@ Every puzzle and tutorial step in `js/training.js` is verified by the test suite
 
 ```
 index.html            screens + modals
-css/                  style · board (themes, pieces) · responsive · game-premium · screens
+css/                  style · board (themes, pieces) · responsive · game-premium · screens · arena-mobile
 js/chess-engine.js    4-player rules engine (moves, check/mate, castling, en passant,
                       promotion pinwheel, eliminations, draws, serialize/restore)
 js/ai.js              4-level AI + hint analysis
@@ -124,9 +133,38 @@ js/storage.js         namespaced localStorage (settings, profile, history, saves
 js/training.js        15 puzzles + 10 tutorial steps + daily challenge (engine-verified)
 js/ui.js              toast + confirm helpers
 js/app.js             orchestration: modes, game flow, screens, settings, save/resume
-tests/                engine · ai · puzzles · full-app smoke (jsdom)
+tests/                engine · ai · puzzles · realtag · layout · css-audit · full-app smoke (jsdom)
+manifest.json         PWA manifest            service-worker.js  offline app shell (fka-v4)
+android-pwa/          Capacitor 6 Android project (see ANDROID.md)
+scripts/              icon + Android asset generators, www sync
 ```
 
 ## Storage
 
 Everything stays on-device under `fka:*` keys: `fka:settings`, `fka:profile`, `fka:history`, `fka:stats`, `fka:save`, `fka:puzzles`, `fka:ach`.
+
+## Publishing (GitHub Pages)
+
+The site is plain static files — no build. From a clean checkout:
+
+```bash
+git push origin main          # Pages serves the default branch root
+```
+
+Settings → Pages → *Source*: **Deploy from a branch**, branch `main`, folder `/ (root)`.
+The service worker must be served over HTTPS (Pages always is) and will cache the new
+version on the next visit after its cache name changes (`fka-v4`).
+
+## Install as an app
+
+**Android / desktop Chrome / Edge** — open the site, then either use the browser's
+“Install app” entry or the in-app **Install** card on the home screen (Chrome only
+shows `beforeinstallprompt` once the manifest + service worker + HTTPS requirements
+are met). Installed it launches standalone, in portrait, with a branded splash.
+
+**iOS Safari** — Share → *Add to Home Screen*. `apple-mobile-web-app-capable` and the
+180px touch icon are already in place.
+
+**Native APK/AAB** — see **ANDROID.md**. No APK is included in this repository: the
+Android project is complete and synced, but building it needs a JDK and the Android
+SDK, which are not available in the environment this was prepared in.

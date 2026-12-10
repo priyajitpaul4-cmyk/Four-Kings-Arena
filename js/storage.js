@@ -37,7 +37,7 @@ const Storage = {
   defaultSettings() {
     return {
       theme: 'dark',
-      boardTheme: 'classic',
+      boardTheme: 'arena',
       pieceStyle: 'staunton',
       sound: true,
       music: true,

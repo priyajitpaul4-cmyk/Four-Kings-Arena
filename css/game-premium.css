@@ -3,8 +3,8 @@
 body:has(#screen-game.active) {
   overflow: hidden;
   background:
-    radial-gradient(circle at 50% 42%, rgba(21, 85, 86, .28), transparent 48%),
-    linear-gradient(145deg, #061519 0%, #0a2025 48%, #071519 100%);
+    radial-gradient(ellipse at 50% 34%, rgba(46, 54, 60, .38), transparent 62%),
+    linear-gradient(180deg, #171a1d 0%, #1d2124 46%, #141719 100%);
 }
 body:has(#screen-game.active) .topnav,
 body:has(#screen-game.active) .bottomnav { display: none; }
@@ -12,7 +12,7 @@ body:has(#screen-game.active) main { overflow: hidden; }
 
 #screen-game.active {
   display: grid;
-  grid-template-rows: 48px minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100dvh;
   max-width: none;
   padding: max(6px, env(safe-area-inset-top)) clamp(8px, 2vw, 28px) max(6px, env(safe-area-inset-bottom));
@@ -32,29 +32,32 @@ body:has(#screen-game.active) main { overflow: hidden; }
 }
 .game-header-btn:hover { border-color: #edc864; transform: translateY(-1px); }
 
+/* Board in the middle column at its natural size; the four panels tile the
+   corners of the arena around it (top-left, top-right, bottom-left,
+   bottom-right) exactly like the mobile reference, just larger. */
 #screen-game .arena {
-  width: min(100%, 1180px); height: 100%; min-height: 0;
-  grid-template-columns: minmax(128px, 1fr) minmax(280px, auto) minmax(128px, 1fr);
-  grid-template-rows: minmax(68px, 1fr) auto minmax(68px, 1fr);
-  gap: 8px clamp(10px, 2.2vw, 30px); margin: 0 auto;
+  width: min(100%, 1320px); height: 100%; min-height: 0;
+  grid-template-columns: minmax(120px, 1fr) minmax(0, auto) minmax(120px, 1fr);
+  grid-template-rows: minmax(74px, 1fr) minmax(0, auto) minmax(74px, 1fr);
+  gap: 10px clamp(12px, 1.8vw, 28px); margin: 0 auto;
 }
-#screen-game #panel-yellow { grid-area: 1 / 1; align-self: end; justify-self: end; }
-#screen-game #panel-green  { grid-area: 1 / 3; align-self: end; justify-self: start; }
-#screen-game #panel-blue   { grid-area: 3 / 1; align-self: start; justify-self: end; }
-#screen-game #panel-red    { grid-area: 3 / 3; align-self: start; justify-self: start; }
-#screen-game .board-wrap { grid-area: 1 / 2 / 4 / 3; }
+#screen-game .panel-top    { grid-area: 1 / 1; align-self: end;   justify-self: end; }
+#screen-game .panel-right  { grid-area: 1 / 3; align-self: end;   justify-self: start; }
+#screen-game .panel-left   { grid-area: 3 / 1; align-self: start; justify-self: end; }
+#screen-game .panel-bottom { grid-area: 3 / 3; align-self: start; justify-self: start; }
+#screen-game .board-wrap { grid-area: 1 / 2 / 4 / 3; width: 100%; }
 
 #screen-game .fka-board {
-  position: relative; border: clamp(3px,.45vw,7px) solid #30291e;
-  outline: 1px solid #c29a40; outline-offset: -2px; border-radius: 7px;
-  background: #171c1b;
-  box-shadow: 0 18px 45px rgba(0,0,0,.62), 0 0 0 2px #090e0e, 0 0 25px rgba(194,154,64,.12);
+  position: relative; border: 0; outline: 0; border-radius: 3px;
+  background: transparent; box-shadow: none;
 }
 #screen-game .fka-cell { box-shadow: inset 0 0 5px rgba(45,29,10,.11); }
 #screen-game .fka-board.theme-classic .shade-light { background: linear-gradient(145deg,#f0e4ca,#d8c9a9); }
 #screen-game .fka-board.theme-classic .shade-dark { background: linear-gradient(145deg,#907451,#735a3d); }
 #screen-game .fka-board.theme-wood .shade-light { background: linear-gradient(145deg,#e1bd91,#cfa475); }
 #screen-game .fka-board.theme-wood .shade-dark { background: linear-gradient(145deg,#80502e,#62381f); }
+#screen-game .fka-board.theme-arena .shade-light { background: #ffffff; }
+#screen-game .fka-board.theme-arena .shade-dark { background: #d2d7dd; }
 #screen-game .fka-piece { width: 90%; height: 90%; display: grid; place-items: center; filter: drop-shadow(0 3px 2px rgba(0,0,0,.58)); }
 #screen-game .fka-svg-piece { width: 94%; height: 94%; }
 #screen-game .player-yellow { transform: rotate(180deg); }
@@ -63,36 +66,12 @@ body:has(#screen-game.active) main { overflow: hidden; }
 #screen-game .fka-cell.selected { box-shadow: inset 0 0 0 3px #f3c955, inset 0 0 15px rgba(243,201,85,.7); }
 #screen-game .fka-cell.legal-capture::after { border-color: rgba(210,55,55,.82); background: rgba(150,20,20,.14); }
 
-#screen-game .panel {
-  --panel-color: #d9a62e; max-width: 210px; min-width: 150px; padding: 7px;
-  gap: 3px; border: 1px solid color-mix(in srgb, var(--panel-color), transparent 42%);
-  border-left-width: 1px; border-radius: 9px; background: rgba(6,20,24,.9);
-  box-shadow: 0 8px 20px rgba(0,0,0,.32); backdrop-filter: blur(8px);
-}
-#screen-game .panel.p-yellow { --panel-color: var(--p-yellow); }
-#screen-game .panel.p-green { --panel-color: var(--p-green); }
-#screen-game .panel.p-blue { --panel-color: var(--p-blue); }
-#screen-game .panel.p-red { --panel-color: var(--p-red); }
-#screen-game .panel.active-turn, #screen-game .panel.turn-ring { border-color: var(--panel-color); box-shadow: 0 0 16px color-mix(in srgb,var(--panel-color),transparent 60%); }
-#screen-game .panel-identity { min-width: 0; }
-.player-avatar { width: 29px; height: 29px; flex: 0 0 29px; display:grid; place-items:center; border-radius:50%;
-  color:#fff; font-weight:800; font-size:12px; background:linear-gradient(145deg,color-mix(in srgb,var(--player-color),white 20%),color-mix(in srgb,var(--player-color),black 35%)); border:1px solid color-mix(in srgb,var(--player-color),white 42%); }
-.panel-player-copy { display:flex; flex-direction:column; min-width:0; flex:1; }
-#screen-game .panel-name, #screen-game .p-name { display:block; font-size:11px; }
-#screen-game .panel-name, #screen-game .p-name small { color:var(--ink-2); font-size:8px; }
-.panel-rating { font-size:9px; color:#9dafb0; white-space:nowrap; }
-.panel-score { font: 700 22px Georgia,serif; color:#fff; padding:0 3px; text-shadow:0 2px 5px #000; }
-#screen-game .panel-clock, #screen-game .p-timer { font: 700 clamp(17px,2vw,23px)/1.15 ui-monospace, SFMono-Regular, monospace; color:#fff;
-  padding:4px; background:color-mix(in srgb,var(--panel-color),#07171a 62%); border:1px solid color-mix(in srgb,var(--panel-color),transparent 35%); letter-spacing:.04em; }
-#screen-game .panel-clock.clock-active, #screen-game .p-timer.clock-active,
-#screen-game .panel.turn-ring .p-timer, #screen-game .panel.turn-ring .panel-clock { color:#fff; background:color-mix(in srgb,var(--panel-color),#142326 38%); }
-#screen-game .panel-status, #screen-game .p-meta { font-size:9px; line-height:10px; }
-#screen-game .panel-captured { min-height:0; max-height:12px; overflow:hidden; font-size:11px; }
+/* Panels are styled in css/arena-mobile.css (reference four-corner design). */
 
 #screen-game .game-side { width: min(100%, 850px); gap: 3px; margin: 2px auto 0; }
 #screen-game .controls-bar { padding: 3px 6px; gap: clamp(8px,2vw,22px); background: transparent; border: 0; flex-wrap:nowrap; align-items:center; }
 #screen-game .ctrl-btn.primary-control { width:54px; min-height:54px; padding:4px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
-  border-radius:50%; color:#ead9aa; background:linear-gradient(145deg,#14282b,#071416); border:1px solid #ba9138; box-shadow:0 0 10px rgba(195,151,53,.14); font-size:9px; }
+  border-radius:50%; color:#d7dee3; background:linear-gradient(160deg,#232a2f,#14181b); border:1px solid rgba(255,255,255,.13); box-shadow:0 3px 10px rgba(0,0,0,.45); font-size:9px; }
 #screen-game .primary-control .ctrl-icon { font-size:18px; line-height:18px; }
 #screen-game .ctrl-btn:hover { border-color:#f0c75d; box-shadow:0 0 15px rgba(223,177,67,.25); transform:translateY(-1px); }
 #screen-game .ctrl-btn:active { transform:scale(.94); }
@@ -103,100 +82,16 @@ body:has(#screen-game.active) main { overflow: hidden; }
 #screen-game .history-panel h3 { margin:0; font-size:10px; }
 
 @media (max-width: 767px) {
-  /* ---- Mobile board-first layout -------------------------------------
-     The board takes ~90% of the screen width. The four player panels
-     overlay the cross board's four REMOVED 3x3 corner areas (they are
-     void on the board, so nothing playable is ever covered) instead of
-     sitting in reserved grid columns that steal board width. */
-  #screen-game.active {
-    grid-template-rows: 42px minmax(0,1fr) auto;
-    padding-inline: clamp(10px, 5vw, 24px);
-  }
-  .game-title { font-size:10px; }
-  .game-header-btn { width:38px; height:38px; font-size:20px; }
-
-  #screen-game .arena {
-    position: relative;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: max-content;
-    align-content: center;
-    gap: 0;
-    width: 100%;
-    height: 100%;
-  }
-  #screen-game .board-wrap { grid-area: 1 / 1; width: 100%; }
-  #screen-game #panel-yellow { top: 0; left: 0; }
-  #screen-game #panel-green  { top: 0; right: 0; }
-  #screen-game #panel-blue   { bottom: 0; left: 0; }
-  #screen-game #panel-red    { bottom: 0; right: 0; }
-
-  #screen-game .panel {
-    position: absolute;
-    z-index: 3;
-    /* each corner void is 3 of the board's 14 columns ≈ 19% of viewport */
-    width: clamp(56px, 19vw, 108px);
-    min-width: 0; max-width: none;
-    padding: 2px 3px;
-    gap: 1px;
-    border-radius: 6px;
-    pointer-events: auto;
-  }
-  #screen-game .player-avatar { display:none; }
-  #screen-game .p-crown { font-size: 10px; line-height: 11px; }
-  #screen-game .panel-name, #screen-game .p-name { font-size:8px; line-height:10px; }
-  #screen-game .panel-rating { font-size:7px; }
-  #screen-game .panel-score { font-size:15px; }
-  #screen-game .panel-clock, #screen-game .p-timer { font-size: clamp(11px, 3.6vw, 17px); padding:2px 3px; }
-  #screen-game .panel-status, #screen-game .panel-captured, #screen-game .p-meta {
-    font-size: 8px; line-height: 9px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-  }
-
-  /* ---- controls: every button stays reachable, compact wrap ---------- */
-  #screen-game .controls-bar {
-    justify-content: center;
-    gap: 8px;
-    padding: 4px 2px calc(6px + env(safe-area-inset-bottom));
-    overflow: visible;
-    flex-wrap: wrap;
-  }
-  #screen-game .ctrl-btn.primary-control { width:46px; min-height:46px; flex:0 0 46px; }
-  #screen-game .secondary-controls {
-    position: static;
-    display: flex;
-    gap: 6px;
-    margin-left: 0;
-    justify-content: center;
-    pointer-events: auto;
-  }
-  #screen-game .secondary-controls .ctrl-btn {
-    display: block;
-    min-height: 32px;
-    pointer-events: auto;
-    font-size: 10px;
-    padding: 5px 9px;
-    white-space: nowrap;
-  }
-
-  /* ---- move history: in-flow collapsible drawer (never a floating
-         bottom banner over the board, always reachable) ---------------- */
-  #screen-game .history-panel {
-    position: static;
-    width: 100%;
-    right: auto; bottom: auto;
-    max-height: 34px;
-    opacity: 1;
-    order: 3;
-  }
+  /* Compact (corner-overlay) arena layout lives in css/arena-mobile.css.
+     Only the chrome that sits OUTSIDE the board is handled here. */
+  #screen-game .game-side { width: 100%; }
+  #screen-game .history-panel { position: static; width: 100%; max-height: 34px; opacity: 1; }
   #screen-game .history-panel.expanded, #screen-game .history-panel.open { max-height: 40vh; }
 }
 
 @media (max-height: 500px) and (orientation: landscape) {
-  #screen-game.active { grid-template-rows:36px minmax(0,1fr) 48px; }
-  #screen-game .arena { grid-template-columns:76px auto 76px; grid-template-rows:1fr; }
+  #screen-game.active { grid-template-rows:36px minmax(0,1fr) auto; }
+  #screen-game .arena { grid-template-columns:76px minmax(0,1fr) 76px; grid-template-rows:1fr; }
   #screen-game .board-wrap { grid-area:1 / 2; }
-  #screen-game #panel-yellow { grid-area:1/1; align-self:start; }
-  #screen-game #panel-blue { grid-area:1/1; align-self:end; }
-  #screen-game #panel-green { grid-area:1/3; align-self:start; }
-  #screen-game #panel-red { grid-area:1/3; align-self:end; }
   #screen-game .ctrl-btn.primary-control { width:42px; min-height:42px; flex-basis:42px; }
 }
